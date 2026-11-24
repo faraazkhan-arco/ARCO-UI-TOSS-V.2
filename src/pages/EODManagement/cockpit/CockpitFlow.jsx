@@ -1,8 +1,9 @@
 import { useState, useMemo, useEffect } from 'react';
 import { CockpitIcon } from './IconSprite';
-import { DependencyGraph } from '../scheduler/components/DependencyGraph';
+import { StreamFlow } from './jobStream/StreamFlow';
+import { buildJobStream } from './jobStream/controlmStream';
+import { streamDataFromCockpit } from './jobStream/cockpitAdapter';
 import {
-  cockpitNodeStates,
   graphFromJobs,
   groupMessages,
   mergeFolderGraphs,
@@ -222,17 +223,11 @@ export function CockpitFlow({
     };
   }, [activeFolders, selectedFolder, isAll, jobs]);
 
-  const states = useMemo(() => cockpitNodeStates(jobs), [jobs]);
-  const detail = useMemo(
-    () => ({
-      jobs: jobs.map((j) => ({
-        job: j.name,
-        duration_seconds: j.duration_seconds,
-        started: j.started_at,
-        ended: j.ended_at,
-      })),
-    }),
-    [jobs],
+  // The same flow UI as the review dialog: folders and jobs, sequential and parallel steps, laid out by dependency.
+  const [direction, setDirection] = useState('LR');
+  const stream = useMemo(
+    () => buildJobStream(streamDataFromCockpit(jobs, graph), { direction }),
+    [jobs, graph, direction],
   );
 
   // Search and status chips fade the jobs that do not match
@@ -395,6 +390,14 @@ export function CockpitFlow({
           >
             <CockpitIcon name="i-target" className="xs" /> Follow
           </button>
+          <button
+            type="button"
+            className="cr-fchip"
+            onClick={() => setDirection((d) => (d === 'LR' ? 'TB' : 'LR'))}
+            title="Switch between a left-to-right and a top-to-bottom layout"
+          >
+            {direction === 'LR' ? 'Horizontal' : 'Vertical'}
+          </button>
         </div>
 
         {(searchQuery.trim() || statusFilter) && (
@@ -418,29 +421,21 @@ export function CockpitFlow({
 
       {/* The graph of the Workflow tab */}
       <div className="cr-rf-wrap">
-        <DependencyGraph
-          graph={graph}
-          jobs={jobs}
-          detail={detail}
-          states={states}
-          selected={effectiveSelectedJob}
-          onSelect={(name) => {
+        <StreamFlow
+          graph={stream}
+          direction={direction}
+          selectedId={effectiveSelectedJob ? `job__${effectiveSelectedJob}` : null}
+          onSelect={(id, node) => {
+            const name = node?.data?.job?.name;
+            if (!name || node.type !== 'jobNode') return;
             onSelectJob?.(name);
-            if (name && onOpenDrawer) onOpenDrawer(name);
+            if (onOpenDrawer) onOpenDrawer(name);
           }}
-          isAllWorkflows={isAll}
-          allowExecute={false}
           dimmed={dimmed}
           followId={followActive ? focalJob?.name : null}
           onPlayJob={onPlayJob}
           playBusyId={playBusyId}
           playBlockedReason={playBlockedReason}
-          onOpenDetails={(name) => {
-            onSelectJob?.(name);
-            if (onOpenDrawer) onOpenDrawer(name);
-          }}
-          runId={run?.run_id || run?.id || run?.name || ''}
-          folder={selectedFolder}
         />
       </div>
 

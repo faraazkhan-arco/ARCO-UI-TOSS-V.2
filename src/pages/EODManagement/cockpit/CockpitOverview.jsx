@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useScrollRange, ScrollRangeFooter } from './ScrollRange';
 import {
   Check,
   Circle,
@@ -191,6 +192,8 @@ export function CockpitOverview({
       return true;
     });
   }, [allJobs, statusFilter, searchQuery]);
+
+  const jobsRange = useScrollRange(filteredJobs.length, `${statusFilter}|${searchQuery}`);
 
   // Early returns can now happen safely AFTER all hooks have executed
   if (isLoading) {
@@ -513,7 +516,7 @@ export function CockpitOverview({
                 className="cr-search-icon"
                 style={{
                   position: 'absolute',
-                  left: '10px',
+                  right: '10px',
                   top: '50%',
                   transform: 'translateY(-50%)',
                   color: 'var(--cr-text-muted)',
@@ -528,7 +531,7 @@ export function CockpitOverview({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="cr-jobs-search-input"
                 style={{
-                  paddingLeft: '34px',
+                  paddingRight: '34px',
                   boxSizing: 'border-box',
                 }}
               />
@@ -541,7 +544,7 @@ export function CockpitOverview({
           </div>
         </header>
 
-        <div className="cr-jobs-table-wrap">
+        <div className="cr-jobs-table-wrap" ref={jobsRange.ref}>
           <table className="cr-jobs-table">
             <thead>
               <tr>
@@ -623,6 +626,7 @@ export function CockpitOverview({
             </tbody>
           </table>
         </div>
+        <ScrollRangeFooter range={jobsRange} label="jobs" />
       </section>
     </div>
   );
