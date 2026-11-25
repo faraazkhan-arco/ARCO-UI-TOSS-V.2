@@ -168,6 +168,8 @@
 .jsv-edge-success { stroke: var(--c-success); }
 .jsv-edge-danger { stroke: var(--c-danger); }
 .jsv-edge-glow { stroke-width: 6; opacity: 0.18; }
+.jsv-edge.is-idle.react-flow__edge-path, .jsv-edge.is-idle .react-flow__edge-path { animation: none; }
+.jsv-edge-glow.is-idle { opacity: 0.06; }
 .jsv-edge-glow-neutral { stroke: var(--text-secondary); }
 .jsv-edge-glow-success { stroke: var(--c-success); }
 .jsv-edge-glow-danger { stroke: var(--c-danger); }

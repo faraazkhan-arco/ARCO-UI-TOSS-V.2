@@ -38,6 +38,15 @@ function Problems({ title, tone, messages, open }) {
   );
 }
 
+/** Run and definition job names can differ in case, spacing or a folder prefix; match on the bare, upper-cased name. */
+const jobKey = (name) =>
+  String(name ?? '')
+    .trim()
+    .split('/')
+    .pop()
+    .trim()
+    .toUpperCase();
+
 const statusIs = (job, ...names) => {
   const normNames = names.map((n) => n.toUpperCase());
   const s = String(job.status || '').toUpperCase();
@@ -77,7 +86,12 @@ export function CockpitFlow({
 
   // The workflow definition with the live statuses of the chosen run laid over it, and every job's predecessors and successors.
   const allJobs = useMemo(() => {
-    const runJobMap = new Map((run?.jobs || []).map((j) => [j.name, j]));
+    const runJobMap = new Map();
+    for (const j of run?.jobs || []) {
+      runJobMap.set(j.name, j);
+      if (!runJobMap.has(jobKey(j.name))) runJobMap.set(jobKey(j.name), j);
+    }
+    const findRunJob = (name) => runJobMap.get(name) || runJobMap.get(jobKey(name));
 
     const predsMap = new Map();
     const succsMap = new Map();
@@ -93,12 +107,15 @@ export function CockpitFlow({
     // Always show the full definition with run statuses overlaid; jobs only the run knows (dynamic or past runs) are added too.
     const defJobs = definition?.jobs || [];
     const defJobNames = new Set(defJobs.map((j) => j.name));
-    const extraRunJobs = (run?.jobs || []).filter((rj) => !defJobNames.has(rj.name));
+    const defJobKeys = new Set(defJobs.map((j) => jobKey(j.name)));
+    const extraRunJobs = (run?.jobs || []).filter(
+      (rj) => !defJobNames.has(rj.name) && !defJobKeys.has(jobKey(rj.name)),
+    );
     const baseList = [...defJobs, ...extraRunJobs];
     const effectiveBase = baseList.length > 0 ? baseList : run?.jobs || [];
 
     const rawList = effectiveBase.map((dj) => {
-      const rj = runJobMap.get(dj.name);
+      const rj = findRunJob(dj.name);
       return {
         ...dj,
         status: rj?.status || (run ? 'Waiting' : 'Idle'),

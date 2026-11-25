@@ -31,6 +31,7 @@ import { FolderFormModal } from './FolderFormModal';
 import { JobFormModal } from './JobFormModal';
 import { WorkflowFilesModal } from './WorkflowFilesModal';
 
+import { PanelSkeleton } from './SchedulerSkeletons';
 import './WorkflowPanel.css';
 
 const ROW_LIMIT = 200;
@@ -452,7 +453,7 @@ export function WorkflowPanel({ env, onRunStarted }) {
     }
   };
 
-  if (wf.loading && !view) return <p className="eodsch-muted">Loading the workflow…</p>;
+  if (wf.loading && !view) return <PanelSkeleton />;
   // a failed background refresh must not replace a workflow that is already on screen
   if (wf.error && !view) {
     return (

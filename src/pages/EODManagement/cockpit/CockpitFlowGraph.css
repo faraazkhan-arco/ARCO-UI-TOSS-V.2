@@ -16,3 +16,16 @@
   height: auto;
   min-height: 480px;
 }
+
+/* The canvas needs a real height: `.jsv-flow { height: 100% }` collapses to 0 when this wrapper only has a min-height,
+   which made the flow appear blank at times. Give it that height and let React Flow fill it. */
+.cr-rf-wrap .jsv-flow {
+  height: auto;
+  min-height: 480px;
+  align-self: stretch;
+}
+
+.cr-rf-wrap .jsv-flow .react-flow {
+  position: absolute;
+  inset: 0;
+}

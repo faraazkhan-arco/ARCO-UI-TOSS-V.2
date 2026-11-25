@@ -5316,10 +5316,160 @@
   padding-right: 4px;
 }
 
-/* Modal shell enlargement for inspect view */
+/* Server inspector modal polish */
 .admin-modal-overlay:has(.cr-sq-modal-content) .admin-modal-shell.size-xl {
-  max-width: 920px;
-  width: 95vw;
+  width: min(94vw, 1000px);
+  max-width: 1000px;
+  max-height: 90vh;
+  border: 1px solid var(--cr-border);
+  border-radius: 14px;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.22);
+}
+
+.admin-modal-overlay:has(.cr-sq-modal-content) .admin-modal-header {
+  padding: 18px 24px;
+  background: linear-gradient(120deg, var(--cr-surface-subtle), var(--cr-surface));
+  border-bottom: 1px solid var(--cr-border);
+}
+
+.admin-modal-overlay:has(.cr-sq-modal-content) .admin-modal-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.admin-modal-overlay:has(.cr-sq-modal-content) .admin-modal-close {
+  top: 15px;
+  right: 18px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--cr-surface);
+}
+
+.admin-modal-overlay:has(.cr-sq-modal-content) .admin-modal-body {
+  padding: 20px 24px;
+  background: var(--cr-surface);
+}
+
+.admin-modal-overlay:has(.cr-sq-modal-content) .admin-modal-footer {
+  padding: 12px 24px;
+  background: var(--cr-surface-subtle);
+  border-top: 1px solid var(--cr-border);
+}
+
+.cr-sq-modal-content {
+  gap: 20px;
+  padding: 0;
+}
+
+.cr-sq-modal-hero {
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: linear-gradient(120deg, var(--cr-surface-subtle), var(--cr-surface));
+}
+
+.cr-sq-modal-hero-right {
+  gap: 10px;
+}
+
+.cr-sq-modal-metric {
+  min-width: 132px;
+  align-items: flex-start;
+  padding: 9px 12px;
+  border: 1px solid var(--cr-border);
+  border-radius: 8px;
+  background: var(--cr-surface);
+}
+
+.cr-sq-modal-section-title {
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--cr-border);
+  color: var(--cr-text);
+}
+
+.cr-sq-modal-section-title svg {
+  color: var(--c-primary, #005a36);
+}
+
+.cr-sq-modal-content .cr-sq-jobs-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--cr-border);
+  border-radius: 8px;
+}
+
+.cr-sq-modal-content .cr-sq-table th {
+  padding: 9px 10px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.cr-sq-modal-content .cr-sq-table td {
+  padding: 9px 10px;
+}
+
+.cr-sq-modal-content .cr-sq-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.cr-sq-modal-envs-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+  max-height: 400px;
+  padding: 2px 4px 4px 0;
+}
+
+.cr-sq-modal-envs-grid .cr-sq-env-card {
+  padding: 11px 12px;
+  border-radius: 9px;
+}
+
+.cr-sq-modal-envs-grid .cr-sq-env-card:hover {
+  transform: translateY(-1px);
+}
+
+@media (max-width: 640px) {
+  .admin-modal-overlay:has(.cr-sq-modal-content) {
+    padding: 8px;
+  }
+
+  .admin-modal-overlay:has(.cr-sq-modal-content) .admin-modal-shell.size-xl {
+    width: 100%;
+    max-height: 94vh;
+    border-radius: 12px;
+  }
+
+  .admin-modal-overlay:has(.cr-sq-modal-content) .admin-modal-header {
+    padding: 16px 18px;
+  }
+
+  .admin-modal-overlay:has(.cr-sq-modal-content) .admin-modal-body {
+    padding: 14px;
+  }
+
+  .admin-modal-overlay:has(.cr-sq-modal-content) .admin-modal-footer {
+    padding: 10px 14px;
+  }
+
+  .cr-sq-modal-hero-right {
+    width: 100%;
+  }
+
+  .cr-sq-modal-metric {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .cr-sq-modal-ip {
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+
+  .cr-sq-modal-envs-grid {
+    max-height: 320px;
+  }
 }
 
 /* Engine & Worker Operational Status Banner */
@@ -5919,13 +6069,8 @@
   border: 1px solid var(--cr-border-strong);
 }
 
-/* ── Cockpit polish: fixed table heights, button styling, search icon, Run button loading ── */
+/* ── Cockpit polish: content-fit table height, button styling, search icon, Run button loading ── */
 
-/* the data tables keep one height whatever the number of rows, and scroll inside it */
-.cr-jobs-table-wrap {
-  height: clamp(360px, 52vh, 560px);
-  max-height: none;
-}
 .cr-history-scroll {
   height: clamp(360px, 56vh, 600px);
   max-height: none;

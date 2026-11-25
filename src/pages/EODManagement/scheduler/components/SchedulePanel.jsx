@@ -6,6 +6,7 @@ import { useToast } from '@hooks/useToast';
 import { eodSchedulerService as svc, errorText } from '@services/eodSchedulerService';
 import { runTone } from '../schedulerModel';
 import { useResource } from '../useResource';
+import { PanelSkeleton } from './SchedulerSkeletons';
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : '—');
 
@@ -127,7 +128,7 @@ export function SchedulePanel({ env }) {
     toast.success(`Copied ${label}: ${text}`);
   };
 
-  if (sched.loading && !s) return <p className="eodsch-muted">Loading the schedule…</p>;
+  if (sched.loading && !s) return <PanelSkeleton />;
   if (sched.error)
     return (
       <div className="eodsch-error" role="alert">

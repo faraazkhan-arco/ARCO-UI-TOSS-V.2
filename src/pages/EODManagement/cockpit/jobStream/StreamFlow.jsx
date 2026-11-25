@@ -100,21 +100,23 @@ function Canvas({
     [nodes, selectedId, dimmed, onPlayJob, playBusyId, playBlockedReason],
   );
 
-  const edges = useMemo(
-    () =>
-      graph.edges.map((e) => ({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        type: 'stream',
-        data: e,
-        selectable: false,
-        focusable: false,
-        deletable: false,
-        reconnectable: false,
-      })),
-    [graph],
-  );
+  // Flow tab (jobs carry a run status): only the links of a job that is running right now move, so the eye follows the run
+  const edges = useMemo(() => {
+    const status = new Map(graph.nodes.map((n) => [n.id, String(n.job?.status || '').toLowerCase()]));
+    const hasStatus = graph.nodes.some((n) => n.job?.status);
+    const isRunning = (id) => ['running', 'active'].includes(status.get(id));
+    return graph.edges.map((e) => ({
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      type: 'stream',
+      data: { ...e, idle: hasStatus && !isRunning(e.source) && !isRunning(e.target) },
+      selectable: false,
+      focusable: false,
+      deletable: false,
+      reconnectable: false,
+    }));
+  }, [graph]);
 
   // Follow: keep the view on one job
   useEffect(() => {

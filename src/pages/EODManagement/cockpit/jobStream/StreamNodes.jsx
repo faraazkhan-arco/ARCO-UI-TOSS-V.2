@@ -166,8 +166,8 @@ export function StreamEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosit
   const name = data?.conditionName || '';
   return (
     <>
-      <path d={path} fill="none" className={`jsv-edge-glow jsv-edge-glow-${tone}`} />
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={`jsv-edge jsv-edge-${tone}`} />
+      <path d={path} fill="none" className={`jsv-edge-glow jsv-edge-glow-${tone}${data?.idle ? ' is-idle' : ''}`} />
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={`jsv-edge jsv-edge-${tone}${data?.idle ? ' is-idle' : ''}`} />
       {name ? (
         <EdgeLabelRenderer>
           <div

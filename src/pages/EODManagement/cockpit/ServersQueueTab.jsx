@@ -910,7 +910,7 @@ export function ServersQueueTab({
       <AdminModal
         isOpen={Boolean(inspectServer)}
         onClose={() => setInspectIp(null)}
-        title={`Server Host: ${inspectServer?.display_ip || ''}`}
+        title="Server Details"
         size="xl"
         footer={
           <div

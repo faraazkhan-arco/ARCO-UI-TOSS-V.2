@@ -15,6 +15,7 @@ import { CockpitTab } from '../cockpit/CockpitTab';
 import { ServersQueueTab } from '../cockpit/ServersQueueTab';
 import { WorkflowPanel } from './components/WorkflowPanel';
 import { SchedulesNewSection } from '../components/SchedulesNewSection';
+import { PageSkeleton } from './components/SchedulerSkeletons';
 
 import './SchedulerTab.css';
 
@@ -241,7 +242,7 @@ export function SchedulerTab() {
   // Only block the page when there is nothing to show. A failed background
   // poll must not replace the section the user is working in.
   if (envs.loading && !envs.data)
-    return <p className="eodsch-muted eodsch-pad">Loading environments…</p>;
+    return <PageSkeleton sections={SECTIONS} active={section} canWrite={canAdmin} />;
   if (envs.error && !envs.data) {
     return (
       <div className="eodsch-pad">

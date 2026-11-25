@@ -6,6 +6,7 @@ import { useToast } from '@hooks/useToast';
 import { eodSchedulerService as svc, errorText } from '@services/eodSchedulerService';
 import { parseVariables, settingsChanges } from '../schedulerModel';
 import { useResource } from '../useResource';
+import { SettingsSkeleton } from './SchedulerSkeletons';
 
 const KEYS = [
   'max_parallel',
@@ -36,7 +37,7 @@ export function SettingsPanel({ env }) {
     }
   }, [stored.data]);
 
-  if (stored.loading && !draft) return <p className="eodsch-muted">Loading settings…</p>;
+  if (stored.loading && !draft) return <SettingsSkeleton env={env} />;
   if (stored.error)
     return (
       <div className="eodsch-error" role="alert">
@@ -176,14 +177,7 @@ export function SettingsPanel({ env }) {
       </label>
       {problem ? <small className="eodsch-bad">{problem}</small> : null}
       {canEdit ? (
-        <div className="eodsch-actions">
-          <Button
-            onClick={save}
-            isLoading={busy}
-            disabled={!Object.keys(changes).length || Boolean(problem)}
-          >
-            Save changes
-          </Button>
+        <div className="eodsch-actions" style={{ justifyContent: 'flex-end' }}>
           <Button
             variant="outline"
             disabled={busy || !Object.keys(changes).length}
@@ -193,6 +187,13 @@ export function SettingsPanel({ env }) {
             }}
           >
             Discard
+          </Button>
+          <Button
+            onClick={save}
+            isLoading={busy}
+            disabled={!Object.keys(changes).length || Boolean(problem)}
+          >
+            Save changes
           </Button>
         </div>
       ) : (

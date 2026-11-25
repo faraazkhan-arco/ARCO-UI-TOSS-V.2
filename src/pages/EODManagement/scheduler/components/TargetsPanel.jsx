@@ -8,6 +8,7 @@ import { useToast } from '@hooks/useToast';
 import { eodSchedulerService as svc, errorText } from '@services/eodSchedulerService';
 import { hasPendingScheduleReturn, isFingerprint } from '../schedulerModel';
 import { useResource } from '../useResource';
+import { TargetsSkeleton } from './SchedulerSkeletons';
 
 const EMPTY = {
   name: '',
@@ -83,6 +84,7 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
   const [form, setForm] = useState(null); // {id?, ...fields}
   const [secret, setSecret] = useState(null); // {target, value}
   const [removal, setRemoval] = useState(null);
+  const [mapRemoval, setMapRemoval] = useState(null); // the NODEID mapping waiting for the user's confirmation
   const [map, setMap] = useState({ nodeid: '', custom: '', target: '' });
 
   const refresh = () => {
@@ -104,7 +106,7 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
     }
   };
 
-  if (data.loading && !data.data) return <p className="eodsch-muted">Loading target servers…</p>;
+  if (data.loading && !data.data) return <TargetsSkeleton env={env} canWrite={canWrite} />;
   if (data.error)
     return (
       <div className="eodsch-error" role="alert">
@@ -338,9 +340,7 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
                       size="sm"
                       leadingIcon={Trash2}
                       aria-label={`Remove the mapping of ${m.nodeid}`}
-                      onClick={() =>
-                        run(() => svc.deleteMapping(env, m.nodeid), 'Mapping removed.')
-                      }
+                      onClick={() => setMapRemoval(m)}
                     />
                   ) : null}
                 </td>
@@ -658,6 +658,38 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
             )}
           </div>
         ) : null}
+      </AdminModal>
+
+      <AdminModal
+        title="Delete this NODEID mapping?"
+        isOpen={Boolean(mapRemoval)}
+        onClose={() => !busy && setMapRemoval(null)}
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setMapRemoval(null)} disabled={busy}>
+              Keep
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() =>
+                run(
+                  () => svc.deleteMapping(env, mapRemoval.nodeid),
+                  'Mapping removed.',
+                  () => setMapRemoval(null),
+                )
+              }
+              isLoading={busy}
+            >
+              Delete
+            </Button>
+          </>
+        }
+      >
+        <p>
+          The mapping of NODEID {mapRemoval?.nodeid} to {mapRemoval ? nameOf(mapRemoval.target_id) : ''} is removed. Jobs with
+          this NODEID cannot be approved or run until it is mapped again.
+        </p>
       </AdminModal>
 
       <AdminModal

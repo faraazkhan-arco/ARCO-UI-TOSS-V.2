@@ -112,15 +112,6 @@ export function ScopeNavigator({
               whiteSpace: 'nowrap',
               cursor: onOpenServersQueue ? 'pointer' : 'default',
             }}
-            title={
-              (serverCapacity.servers
-                ?.map(
-                  (s) =>
-                    `${s.target_name}: ${s.in_use}/${s.limit ?? '∞'} in use${s.holders?.length ? ` (by: ${s.holders.join(', ')})` : ''}`
-                )
-                .join('\n') || serverCapacity.display_label) +
-              (onOpenServersQueue ? '\n\nClick to open Global Servers & Queue' : '')
-            }
           >
             <Server
               size={13}
@@ -175,7 +166,6 @@ export function ScopeNavigator({
               lineHeight: 1,
               whiteSpace: 'nowrap',
             }}
-            title={`Triggered by: ${startedBy}`}
           >
             <User
               size={13}
