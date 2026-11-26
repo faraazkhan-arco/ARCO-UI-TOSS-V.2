@@ -303,6 +303,7 @@ const endpoints = {
     runPause: (env, id) => `/eod-scheduler/${encodeURIComponent(env)}/runs/${encodeURIComponent(id)}/pause/`,
     runResume: (env, id) => `/eod-scheduler/${encodeURIComponent(env)}/runs/${encodeURIComponent(id)}/resume/`,
     runNow: (env) => `/eod-scheduler/${encodeURIComponent(env)}/runs/run-now/`,
+    runPreview: (env) => `/eod-scheduler/${encodeURIComponent(env)}/runs/preview/`,
     recordExecution: (env) => `/eod-scheduler/${encodeURIComponent(env)}/runs/record-execution/`,
     command: (env, id) => `/eod-scheduler/${encodeURIComponent(env)}/commands/${id}/`,
     workflowItem: (env, id) => `/eod-scheduler/${encodeURIComponent(env)}/workflows/${id}/`,

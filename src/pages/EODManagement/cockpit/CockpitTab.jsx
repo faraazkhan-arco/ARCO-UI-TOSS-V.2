@@ -85,6 +85,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const [isRunPaused, setIsRunPaused] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState('');
   const [isStartRunOpen, setIsStartRunOpen] = useState(false);
+  const [startRunScope, setStartRunScope] = useState({ folders: undefined, label: '', name: 'EOD Batch Run' });
   const [isRunPickerOpen, setIsRunPickerOpen] = useState(false);
   const [playJob, setPlayJob] = useState(null); // the job waiting for confirmation: { name, folder }
   const [playingJob, setPlayingJob] = useState(''); // the job whose chain is being started (blocks a second click)
@@ -966,7 +967,12 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
 
   // Ask the engine to start a run and follow it: the same path for "Run All Now", "Run Workflow" and the Play button of a job.
   // `okText` is the message shown when the engine accepted it (text, or a function of the engine's answer).
-  const submitRun = async (body, okText) => {
+  // `onError(message)` also gets the refusal (a 400 `message` or the engine's answer), e.g. for the Start Run wizard to show it inline.
+  const submitRun = async (body, okText, onError) => {
+    const fail = (message) => {
+      toast.error(message);
+      onError?.(message);
+    };
     setBusy(true);
     try {
       // Auto-approve in background if needed
@@ -1009,21 +1015,20 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         return true;
       }
       if (answer && !['PENDING', 'CLAIMED'].includes(answer.status)) {
-        toast.error(answer.result?.message || `The engine answered ${answer.status}.`);
+        fail(answer.result?.message || `The engine answered ${answer.status}.`);
       } else {
-        toast.error(
-          'No engine answered within 30 seconds. Verify that an engine is serving this environment.',
-        );
+        fail('No engine answered within 30 seconds. Verify that an engine is serving this environment.');
       }
     } catch (err) {
-      toast.error(errorText(err));
+      fail(errorText(err));
     } finally {
       setBusy(false);
     }
     return false;
   };
 
-  const handleStartRun = (options = {}) => {
+  // Start a batch run. From the Start Run wizard it carries timing_mode, npr_start_at and business_date (NEXO S2-30).
+  const handleStartRun = (options = {}, onError) => {
     if (!validateExecutionPreflight(options.folders)) {
       return false;
     }
@@ -1034,9 +1039,25 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         ...(options.folders?.length ? { folders: options.folders } : {}),
         name: options.name || 'EOD Batch Run',
         schedule_name: options.name || 'EOD Batch Run',
+        ...(options.timing_mode ? { timing_mode: options.timing_mode } : {}),
+        ...(options.npr_start_at ? { npr_start_at: options.npr_start_at } : {}),
+        ...(options.business_date ? { business_date: options.business_date } : {}),
       },
       'The engine accepted and started the batch run.',
+      onError,
     );
+  };
+
+  // "Run All Now" / "Run Workflow" open the Start Run wizard for the current scope instead of starting at once.
+  const openStartRunWizard = () => {
+    const folders = scope.type === 'workflow' && scope.folder ? [scope.folder] : undefined;
+    if (!validateExecutionPreflight(folders)) return;
+    setStartRunScope(
+      folders
+        ? { folders, label: `Workflow: ${scope.folder}`, name: `Workflow: ${scope.folder}` }
+        : { folders: undefined, label: 'Whole XML (all workflows)', name: 'EOD Batch Run' },
+    );
+    setIsStartRunOpen(true);
   };
 
   // The run being viewed (a real one, not the staged workflow) is the one whose finished jobs Play may reuse; the engine checks it is from today.
@@ -1443,20 +1464,12 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
               </>
             )}
 
-            {/* Unified contextual Run button: Run All Now (Whole XML), Run Workflow (Workflow Folder), or Run Job (Particular Job) */}
-            {/* Unified contextual Run button: Run All Now (Whole XML) or Run Workflow (Workflow Folder) */}
+            {/* Unified contextual Run button: Run All Now (Whole XML) or Run Workflow (Workflow Folder); both open the Start Run wizard */}
             <button
               type="button"
               className="cr-btn primary sm cr-btn-run-all"
               disabled={busy || isRunningBatch || !canExecute || !view?.loaded}
-              onClick={() => {
-                setStartingRun(true);
-                const started =
-                  scope.type === 'workflow' && scope.folder
-                    ? handleStartRun({ folders: [scope.folder], name: `Workflow: ${scope.folder}` })
-                    : handleStartRun();
-                Promise.resolve(started).finally(() => setStartingRun(false));
-              }}
+              onClick={openStartRunWizard}
               title={
                 !canExecute
                   ? 'You do not have permission to execute runs'
@@ -1465,8 +1478,8 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
                     : !view?.loaded
                       ? 'Upload a workflow XML file first'
                       : scope.type === 'workflow' && scope.folder
-                        ? `Execute workflow "${scope.folder}" now`
-                        : 'Execute batch workflow now'
+                        ? `Choose the timing and run workflow "${scope.folder}"`
+                        : 'Choose the timing and run the whole XML'
               }
               style={{
                 display: 'inline-flex',
@@ -1593,7 +1606,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
               }}
               onPlayJob={requestPlay}
               onNavigateView={handleNavigateView}
-              onStartRun={() => handleStartRun()}
+              onStartRun={openStartRunWizard}
               onCancelRun={handleCancelRun}
               onJobAction={handleJobAction}
               onAddJob={() =>
@@ -1716,8 +1729,19 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
       <StartRunModal
         isOpen={isStartRunOpen}
         onClose={() => setIsStartRunOpen(false)}
-        onStart={handleStartRun}
-        currentEnv={env}
+        onStart={async (body, onError) => {
+          setStartingRun(true);
+          try {
+            return await handleStartRun(body, onError);
+          } finally {
+            setStartingRun(false);
+          }
+        }}
+        env={env}
+        folders={startRunScope.folders}
+        scopeLabel={startRunScope.label}
+        defaultName={startRunScope.name}
+        filename={view?.meta?.filename}
       />
 
       {/* ── Run Workflow: choose which workflows of the active XML to run ── */}
