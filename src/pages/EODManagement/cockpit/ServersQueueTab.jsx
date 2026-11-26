@@ -456,7 +456,7 @@ export function ServersQueueTab({
           </div>
 
           {/* Server Search input */}
-          <div className="cr-sq-search-wrap">
+          <div className="cr-sq-search-wrap eodsch-search-control">
             <Search size={13} />
             <input
               type="text"
@@ -830,7 +830,7 @@ export function ServersQueueTab({
             </div>
 
             {/* Search */}
-            <div className="cr-sq-search-wrap">
+            <div className="cr-sq-search-wrap eodsch-search-control">
               <Search size={13} />
               <input
                 type="text"
@@ -910,7 +910,7 @@ export function ServersQueueTab({
       <AdminModal
         isOpen={Boolean(inspectServer)}
         onClose={() => setInspectIp(null)}
-        title={`Server Host: ${inspectServer?.display_ip || ''}`}
+        title="Server Details"
         size="xl"
         footer={
           <div

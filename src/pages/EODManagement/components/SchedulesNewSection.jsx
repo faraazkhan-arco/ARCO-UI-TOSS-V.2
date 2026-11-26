@@ -601,7 +601,7 @@ export function SchedulesNewSection({ selectedEnv }) {
         <div className="eodp-main">
           {/* Option 1: Single Compact Unified Filter Toolbar */}
           <div className="eodp-toolbar">
-            <div className="eodp-search-wrap">
+            <div className="eodp-search-wrap eodsch-search-control">
               <Search size={14} className="eodp-search-icon" aria-hidden="true" />
               <input
                 type="text"

@@ -696,6 +696,84 @@
   color: var(--text-secondary);
 }
 
+/* Shared search control styling across EOD scheduler sections and graph toolbars. */
+.eod-page .eodsch .eodsch-search-control {
+  display: flex;
+  flex: 0 1 260px;
+  align-items: center;
+  gap: 8px;
+  width: 260px;
+  max-width: 100%;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  color: var(--text-tertiary);
+  background: var(--surface-primary);
+  border: 1px solid var(--border-secondary);
+  border-radius: 8px;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.eod-page .eodsch .eodsch-search-control:focus-within {
+  border-color: var(--border-focus, var(--c-primary));
+  background: var(--surface-primary);
+  box-shadow: 0 0 0 3px var(--c-primary-light);
+}
+
+[data-theme='dark'] .eod-page .eodsch .eodsch-search-control {
+  background: var(--surface-primary);
+  border-color: var(--border-secondary);
+}
+
+.eod-page .eodsch .eodsch-search-control > svg {
+  position: static;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  color: var(--text-tertiary);
+  transform: none;
+}
+
+.eod-page .eodsch .eodsch-search-control > .cr-search-icon {
+  left: auto;
+  right: auto;
+  top: auto;
+  pointer-events: none;
+}
+
+.eod-page .eodsch .eodsch-search-control input[type='search'],
+.eod-page .eodsch .eodsch-search-control input[type='text'] {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  box-shadow: none;
+  font-family: var(--font-family);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.eod-page .eodsch .eodsch-search-control input::placeholder {
+  color: var(--text-tertiary);
+  opacity: 0.8;
+}
+
+.eod-page .eodsch .eodsch-search-control input:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
 
 /* ── Job form, condition chips, delete dialog lists ── */
 .eodsch-jobform {

@@ -9,6 +9,7 @@ import { formatDuration, jobTone, runTone, secondsBetween, formatFullDateTime } 
 import { findFreshRun, getSmartPollInterval } from '../scheduleSpec';
 import { usePolling, useResource } from '../useResource';
 
+import { PanelSkeleton } from './SchedulerSkeletons';
 import './RunsPanel.css';
 
 const NO_LOG = '(no log yet)';
@@ -323,7 +324,7 @@ export function RunDetail({ env, runId, onChanged }) {
     document.getElementById('eodr-log')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  if (detail.loading && !detail.data) return <p className="eodsch-muted">Loading the run…</p>;
+  if (detail.loading && !detail.data) return <PanelSkeleton />;
   if (detail.error && !detail.data)
     return (
       <div className="eodsch-error" role="alert">
@@ -613,7 +614,7 @@ export function RunsPanel({ env, focusRun }) {
     );
   }, [all, query, statusFilter]);
 
-  if (runs.loading && !runs.data) return <p className="eodsch-muted">Loading runs…</p>;
+  if (runs.loading && !runs.data) return <PanelSkeleton />;
   if (runs.error && !runs.data)
     return (
       <div className="eodsch-error" role="alert">
@@ -631,7 +632,7 @@ export function RunsPanel({ env, focusRun }) {
         </div>
 
         <div className="eodr-filters">
-          <label className="eodr-search">
+          <label className="eodr-search eodsch-search-control">
             <Search size={14} aria-hidden="true" />
             <input
               type="search"

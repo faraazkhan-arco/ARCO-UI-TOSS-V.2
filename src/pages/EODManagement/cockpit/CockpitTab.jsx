@@ -1,5 +1,5 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { Clock, FileText, Play, RefreshCw, Server, Upload, User } from 'lucide-react';
+import { Clock, FileText, Loader2, Play, RefreshCw, Server, Upload, User } from 'lucide-react';
 import { Button } from '@components/ui/Button/Button';
 import { IconSprite, CockpitIcon } from './IconSprite';
 import { CockpitOverview } from './CockpitOverview';
@@ -29,6 +29,7 @@ import {
   isNearScheduledFire as checkNearScheduledFire,
 } from '../scheduler/scheduleSpec';
 
+import { WorkflowReviewModal } from './jobStream/WorkflowReviewModal';
 import '../scheduler/components/WorkflowPanel.css';
 import './Cockpit.css';
 
@@ -73,6 +74,8 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const { hasPermission } = useAuth();
   const toast = useToast();
   const fileInputRef = useRef(null);
+  const [startingRun, setStartingRun] = useState(false); // the Run button's own loading state
+  const [previewFile, setPreviewFile] = useState(null); // the XML being reviewed before it is imported
   const lastActiveRunIdRef = useRef(null);
   const lastFocusedRunIdRef = useRef(null);
 
@@ -731,6 +734,11 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
       // Proceed if crypto digest unavailable
     }
 
+    setPreviewFile(file);
+  };
+
+  /** Runs only after the XML was approved in the review dialog. This is the existing upload, unchanged. */
+  const importUploaded = async (file) => {
     const done = await guarded(() => svc.uploadWorkflow(env, file));
     if (done) {
       if (done.uploaded?.active) {
@@ -751,6 +759,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         }
       }
     }
+    return Boolean(done);
   };
 
   const activate = async (file) => {
@@ -1280,6 +1289,8 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
             variant="ghost"
             size="sm"
             leadingIcon={RefreshCw}
+            className="cr-refresh-btn"
+            title="Refresh"
             onClick={() => {
               wf.reload(true);
               def.reload(true);
@@ -1298,10 +1309,22 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
                 onChange={handleUpload}
                 aria-label="Upload XML file"
               />
+              {previewFile ? (
+                <WorkflowReviewModal
+                  file={previewFile}
+                  onReject={() => setPreviewFile(null)}
+                  onApprove={async () => {
+                    const ok = await importUploaded(previewFile);
+                    if (ok) setPreviewFile(null);
+                    return ok;
+                  }}
+                />
+              ) : null}
               <Button
                 variant="outline"
                 size="sm"
                 leadingIcon={Upload}
+                className="cr-upload-btn"
                 isLoading={busy}
                 onClick={() => fileInputRef.current?.click()}
               >
@@ -1410,11 +1433,12 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
               className="cr-btn primary sm cr-btn-run-all"
               disabled={busy || isRunningBatch || !canExecute || !view?.loaded}
               onClick={() => {
-                if (scope.type === 'workflow' && scope.folder) {
-                  handleStartRun({ folders: [scope.folder], name: `Workflow: ${scope.folder}` });
-                } else {
-                  handleStartRun();
-                }
+                setStartingRun(true);
+                const started =
+                  scope.type === 'workflow' && scope.folder
+                    ? handleStartRun({ folders: [scope.folder], name: `Workflow: ${scope.folder}` })
+                    : handleStartRun();
+                Promise.resolve(started).finally(() => setStartingRun(false));
               }}
               title={
                 !canExecute
@@ -1445,11 +1469,17 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
                   busy || isRunningBatch || !canExecute || !view?.loaded ? 0.6 : 1,
               }}
             >
-              <Play size={13} fill="currentColor" />
+              {startingRun ? (
+                <Loader2 size={13} className="cr-btn-spin" />
+              ) : (
+                <Play size={13} fill="currentColor" />
+              )}
               <span>
-                {scope.type === 'workflow' && scope.folder
-                  ? 'Run Workflow'
-                  : 'Run All Now'}
+                {startingRun
+                  ? 'Starting…'
+                  : scope.type === 'workflow' && scope.folder
+                    ? 'Run Workflow'
+                    : 'Run All Now'}
               </span>
             </button>
           </div>
@@ -1490,7 +1520,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
 
       {/* ── Active View Body ── */}
       <main className="cr-main-pane">
-        {busy && (
+        {busy && !startingRun && (
           <div className="cr-loading-overlay">
             <span className="cr-spinner" />
           </div>

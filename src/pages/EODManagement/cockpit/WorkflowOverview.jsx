@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useScrollRange, ScrollRangeFooter } from './ScrollRange';
 import {
   Check,
   Circle,
@@ -367,6 +368,8 @@ export function WorkflowOverview({
     });
   }, [allJobs, statusFilter, searchQuery]);
 
+  const jobsRange = useScrollRange(filteredJobs.length, `${statusFilter}|${searchQuery}`);
+
   if (isLoading) {
     return (
       <div className="cr-overview-content cr-loading-state">
@@ -719,32 +722,15 @@ export function WorkflowOverview({
 
           <div className="cr-jobs-header-actions">
             <div
-              className="cr-jobs-search-wrap"
-              style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+              className="cr-jobs-search-wrap eodsch-search-control"
             >
-              <Search
-                size={14}
-                className="cr-search-icon"
-                style={{
-                  position: 'absolute',
-                  left: '10px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--cr-text-muted)',
-                  pointerEvents: 'none',
-                  zIndex: 2,
-                }}
-              />
+              <Search size={14} className="cr-search-icon" />
               <input
                 type="text"
                 placeholder="Search jobs, commands or target..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="cr-jobs-search-input"
-                style={{
-                  paddingLeft: '34px',
-                  boxSizing: 'border-box',
-                }}
               />
             </div>
 
@@ -755,7 +741,7 @@ export function WorkflowOverview({
           </div>
         </header>
 
-        <div className="cr-jobs-table-wrap">
+        <div className="cr-jobs-table-wrap" ref={jobsRange.ref}>
           <table className="cr-jobs-table">
             <thead>
               <tr>
@@ -807,6 +793,7 @@ export function WorkflowOverview({
                       <button
                         type="button"
                         className="cr-action-icon-btn"
+                        aria-label={`Run ${j.name}`}
                         title={`Run ${j.name}`}
                         onClick={() =>
                           onPlayJob
@@ -818,7 +805,8 @@ export function WorkflowOverview({
                       </button>
                       <button
                         type="button"
-                        className="cr-action-icon-btn"
+                        className="cr-action-icon-btn edit"
+                        aria-label={`Edit ${j.name}`}
                         title={`Edit ${j.name}`}
                         onClick={() => onEditJob?.(j)}
                       >
@@ -827,6 +815,7 @@ export function WorkflowOverview({
                       <button
                         type="button"
                         className="cr-action-icon-btn danger"
+                        aria-label={`Delete ${j.name}`}
                         title={`Delete ${j.name}`}
                         onClick={() => onDeleteJob?.(j)}
                       >
@@ -852,6 +841,7 @@ export function WorkflowOverview({
             </tbody>
           </table>
         </div>
+        <ScrollRangeFooter range={jobsRange} label="jobs" />
       </section>
     </div>
   );

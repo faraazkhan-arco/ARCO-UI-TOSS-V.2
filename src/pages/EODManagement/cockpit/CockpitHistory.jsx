@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { RunDetailModal } from './RunDetailModal';
 import { formatFullDateTime } from '../scheduler/schedulerModel';
+import { useScrollRange, ScrollRangeFooter } from './ScrollRange';
 
 export function CockpitHistory({ runs = [], onSelectRun, currentRunId, env, isLoading = false }) {
   const list = (runs || []).filter((r) => {
@@ -9,6 +10,7 @@ export function CockpitHistory({ runs = [], onSelectRun, currentRunId, env, isLo
     return !rEnv || String(rEnv).trim().toUpperCase() === String(env).trim().toUpperCase();
   });
   const [viewingRunId, setViewingRunId] = useState(null);
+  const range = useScrollRange(list.length, env);
 
   return (
     <div className="cr-history-container">
@@ -44,6 +46,7 @@ export function CockpitHistory({ runs = [], onSelectRun, currentRunId, env, isLo
             <span style={{ fontSize: '12px' }}>Start a run from the Cockpit to view its history here.</span>
           </div>
         ) : (
+          <div className="cr-history-scroll" ref={range.ref}>
           <table className="cr-history-table">
             <thead>
               <tr>
@@ -111,7 +114,9 @@ export function CockpitHistory({ runs = [], onSelectRun, currentRunId, env, isLo
               })}
             </tbody>
           </table>
+          </div>
         )}
+        {!isLoading ? <ScrollRangeFooter range={range} label="runs" /> : null}
       </div>
 
       {/* ── Complete Run Detail & Logs Popup Modal ── */}

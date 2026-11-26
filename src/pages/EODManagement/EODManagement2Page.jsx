@@ -1,5 +1,6 @@
 import { useDocumentTitle } from '@hooks/useDocumentTitle';
 
+import { EodTooltips } from './EodTooltips';
 import { SchedulerTab } from './scheduler/SchedulerTab';
 
 import './EODManagementPage.css';
@@ -11,6 +12,7 @@ export function EODManagement2Page() {
   return (
     <div className="eod-page">
       <SchedulerTab />
+      <EodTooltips />
     </div>
   );
 }

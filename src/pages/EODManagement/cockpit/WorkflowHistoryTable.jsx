@@ -2,10 +2,12 @@ import { useEffect, useState, useCallback } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { eodSchedulerService as svc } from '@services/eodSchedulerService';
 import { formatFullDateTime } from '../scheduler/schedulerModel';
+import { useScrollRange, ScrollRangeFooter } from './ScrollRange';
 
 export function WorkflowHistoryTable({ env, folderName, onSelectRun }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const range = useScrollRange(history.length, folderName);
 
   const fetchHistory = useCallback(async () => {
     if (!env || !folderName) return;
@@ -54,6 +56,7 @@ export function WorkflowHistoryTable({ env, folderName, onSelectRun }) {
             <p>No historical runs found for workflow {folderName}.</p>
           </div>
         ) : (
+          <div className="cr-history-scroll" ref={range.ref}>
           <table className="cr-history-table">
             <thead>
               <tr>
@@ -104,7 +107,9 @@ export function WorkflowHistoryTable({ env, folderName, onSelectRun }) {
               })}
             </tbody>
           </table>
+          </div>
         )}
+        {!loading ? <ScrollRangeFooter range={range} label="runs" /> : null}
       </div>
     </div>
   );

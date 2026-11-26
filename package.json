@@ -16,6 +16,7 @@
     "test:capacity": "node --test src/pages/CapacityPlanning/__tests__/",
     "test:scheduler": "node --test src/pages/EODManagement/scheduler/__tests__/schedulerModel.test.js src/pages/EODManagement/scheduler/__tests__/scheduleSpec.test.js src/pages/EODManagement/scheduler/__tests__/nextRunDate.test.js",
     "test:cockpit": "node --test src/pages/EODManagement/cockpit/__tests__/cockpit.test.js",
+    "test:job-stream": "node --test src/pages/EODManagement/cockpit/__tests__/controlmStream.test.js",
     "format": "prettier --write \"src/**/*.{js,jsx,css,json}\"",
     "format:check": "prettier --check \"src/**/*.{js,jsx,css,json}\""
   },

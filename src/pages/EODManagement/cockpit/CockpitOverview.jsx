@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useScrollRange, ScrollRangeFooter } from './ScrollRange';
 import {
   Check,
   Circle,
@@ -191,6 +192,8 @@ export function CockpitOverview({
       return true;
     });
   }, [allJobs, statusFilter, searchQuery]);
+
+  const jobsRange = useScrollRange(filteredJobs.length, `${statusFilter}|${searchQuery}`);
 
   // Early returns can now happen safely AFTER all hooks have executed
   if (isLoading) {
@@ -507,31 +510,25 @@ export function CockpitOverview({
           </div>
 
           <div className="cr-jobs-header-actions">
-            <div className="cr-jobs-search-wrap" style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <Search
-                size={14}
-                className="cr-search-icon"
-                style={{
-                  position: 'absolute',
-                  left: '10px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--cr-text-muted)',
-                  pointerEvents: 'none',
-                  zIndex: 2,
-                }}
-              />
+            <div className="cr-jobs-search-wrap eodsch-search-control">
+              <Search size={14} className="cr-search-icon" />
               <input
                 type="text"
                 placeholder="Search jobs, commands or target..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="cr-jobs-search-input"
-                style={{
-                  paddingLeft: '34px',
-                  boxSizing: 'border-box',
-                }}
               />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  className="cr-jobs-search-clear"
+                  aria-label="Clear job search"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              ) : null}
             </div>
 
             <button type="button" className="cr-add-job-btn" onClick={onAddJob}>
@@ -541,7 +538,7 @@ export function CockpitOverview({
           </div>
         </header>
 
-        <div className="cr-jobs-table-wrap">
+        <div className="cr-jobs-table-wrap" ref={jobsRange.ref}>
           <table className="cr-jobs-table">
             <thead>
               <tr>
@@ -561,7 +558,6 @@ export function CockpitOverview({
                     key={j.name}
                     className="cr-job-row"
                     onClick={() => onSelectJob(j.name)}
-                    title={`Click to view job details for ${j.name}`}
                   >
                     <td className="cr-job-name-cell">
                       <strong>{j.name}</strong>
@@ -577,7 +573,7 @@ export function CockpitOverview({
                         {formatJobTarget(j.target, j.nodeid)}
                       </span>
                     </td>
-                    <td className="cr-job-cmd-cell" title={j.command}>
+                    <td className="cr-job-cmd-cell">
                       <code>{j.command || '—'}</code>
                     </td>
                     <td className="cr-job-status-cell">
@@ -589,6 +585,7 @@ export function CockpitOverview({
                       <button
                         type="button"
                         className="cr-action-icon-btn"
+                        aria-label={`Run ${j.name}`}
                         title={`Run ${j.name}`}
                         onClick={() => (onPlayJob ? onPlayJob(j.name) : onJobAction?.(j.name, 'run', j))}
                       >
@@ -596,7 +593,8 @@ export function CockpitOverview({
                       </button>
                       <button
                         type="button"
-                        className="cr-action-icon-btn"
+                        className="cr-action-icon-btn edit"
+                        aria-label={`Edit ${j.name}`}
                         title={`Edit ${j.name}`}
                         onClick={() => onEditJob?.(j)}
                       >
@@ -605,6 +603,7 @@ export function CockpitOverview({
                       <button
                         type="button"
                         className="cr-action-icon-btn danger"
+                        aria-label={`Delete ${j.name}`}
                         title={`Delete ${j.name}`}
                         onClick={() => onDeleteJob?.(j)}
                       >
@@ -623,6 +622,7 @@ export function CockpitOverview({
             </tbody>
           </table>
         </div>
+        <ScrollRangeFooter range={jobsRange} label="jobs" />
       </section>
     </div>
   );
