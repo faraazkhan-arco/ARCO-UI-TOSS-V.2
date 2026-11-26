@@ -1,4 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Maximize2, X } from 'lucide-react';
 import { CockpitIcon } from './IconSprite';
 import { StreamFlow } from './jobStream/StreamFlow';
 import { buildJobStream } from './jobStream/controlmStream';
@@ -78,6 +80,7 @@ export function CockpitFlow({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState(null);
   const [followActive, setFollowActive] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
 
   const activeFolders = useMemo(
     () => (folders && folders.length > 0 ? folders : run?.folders) || [],
@@ -279,6 +282,15 @@ export function CockpitFlow({
 
   const effectiveSelectedJob = selectedJob;
 
+  useEffect(() => {
+    if (!fullscreen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setFullscreen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [fullscreen]);
+
   // Follow mode: the selected job, else running job, else failed, else hold, else done
   const focalJob = useMemo(() => {
     if (!jobs.length) return null;
@@ -334,6 +346,23 @@ export function CockpitFlow({
       <CockpitIcon name={icon} className="xs" /> {label} <b>{value}</b>
     </button>
   );
+
+  const flowProps = {
+    graph: stream,
+    direction,
+    selectedId: effectiveSelectedJob ? `job__${effectiveSelectedJob}` : null,
+    onSelect: (id, node) => {
+      const name = node?.data?.job?.name;
+      if (!name || node.type !== 'jobNode') return;
+      onSelectJob?.(name);
+      if (onOpenDrawer) onOpenDrawer(name);
+    },
+    dimmed,
+    followId: followActive ? focalJob?.name : null,
+    onPlayJob,
+    playBusyId,
+    playBlockedReason,
+  };
 
   return (
     <div className="cr-flow-container">
@@ -409,11 +438,29 @@ export function CockpitFlow({
           </button>
           <button
             type="button"
-            className="cr-fchip"
-            onClick={() => setDirection((d) => (d === 'LR' ? 'TB' : 'LR'))}
-            title="Switch between a left-to-right and a top-to-bottom layout"
+            className="cr-flow-btn"
+            aria-pressed={direction === 'LR'}
+            onClick={() => setDirection('LR')}
+            title="Lay the jobs out left to right"
           >
-            {direction === 'LR' ? 'Horizontal' : 'Vertical'}
+            Horizontal
+          </button>
+          <button
+            type="button"
+            className="cr-flow-btn"
+            aria-pressed={direction === 'TB'}
+            onClick={() => setDirection('TB')}
+            title="Lay the jobs out top to bottom"
+          >
+            Vertical
+          </button>
+          <button
+            type="button"
+            className="cr-flow-btn"
+            onClick={() => setFullscreen(true)}
+            title="Open the flow in a large window"
+          >
+            <Maximize2 size={12} aria-hidden="true" /> Full screen
           </button>
         </div>
 
@@ -438,23 +485,60 @@ export function CockpitFlow({
 
       {/* The graph of the Workflow tab */}
       <div className="cr-rf-wrap">
-        <StreamFlow
-          graph={stream}
-          direction={direction}
-          selectedId={effectiveSelectedJob ? `job__${effectiveSelectedJob}` : null}
-          onSelect={(id, node) => {
-            const name = node?.data?.job?.name;
-            if (!name || node.type !== 'jobNode') return;
-            onSelectJob?.(name);
-            if (onOpenDrawer) onOpenDrawer(name);
-          }}
-          dimmed={dimmed}
-          followId={followActive ? focalJob?.name : null}
-          onPlayJob={onPlayJob}
-          playBusyId={playBusyId}
-          playBlockedReason={playBlockedReason}
-        />
+        <StreamFlow {...flowProps} onFullscreen={() => setFullscreen(true)} />
       </div>
+
+      {fullscreen
+        ? createPortal(
+            <div
+              className="cr-flow-fs-overlay"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Workflow flow, full screen"
+            >
+              <div className="cr-flow-fs-shell">
+                <div className="cr-flow-fs-head">
+                  <div className="cr-flow-fs-title">
+                    <strong>Workflow flow</strong>
+                    <span>
+                      {isAll ? 'All workflows' : selectedFolder} · {jobs.length} jobs
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="cr-flow-btn"
+                    aria-pressed={direction === 'LR'}
+                    onClick={() => setDirection('LR')}
+                    title="Lay the jobs out left to right"
+                  >
+                    Horizontal
+                  </button>
+                  <button
+                    type="button"
+                    className="cr-flow-btn"
+                    aria-pressed={direction === 'TB'}
+                    onClick={() => setDirection('TB')}
+                    title="Lay the jobs out top to bottom"
+                  >
+                    Vertical
+                  </button>
+                  <button
+                    type="button"
+                    className="cr-flow-btn"
+                    onClick={() => setFullscreen(false)}
+                    aria-label="Close full screen"
+                  >
+                    <X size={12} aria-hidden="true" /> Close
+                  </button>
+                </div>
+                <div className="cr-flow-fs-body">
+                  <StreamFlow {...flowProps} />
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {/* Selected job */}
     </div>

@@ -564,7 +564,6 @@ export function CockpitOverview({
                     key={j.name}
                     className="cr-job-row"
                     onClick={() => onSelectJob(j.name)}
-                    title={`Click to view job details for ${j.name}`}
                   >
                     <td className="cr-job-name-cell">
                       <strong>{j.name}</strong>
@@ -580,7 +579,7 @@ export function CockpitOverview({
                         {formatJobTarget(j.target, j.nodeid)}
                       </span>
                     </td>
-                    <td className="cr-job-cmd-cell" title={j.command}>
+                    <td className="cr-job-cmd-cell">
                       <code>{j.command || '—'}</code>
                     </td>
                     <td className="cr-job-status-cell">
@@ -592,7 +591,7 @@ export function CockpitOverview({
                       <button
                         type="button"
                         className="cr-action-icon-btn"
-                        title={`Run ${j.name}`}
+                        aria-label={`Run ${j.name}`}
                         onClick={() => (onPlayJob ? onPlayJob(j.name) : onJobAction?.(j.name, 'run', j))}
                       >
                         <Play size={13} />
@@ -600,7 +599,7 @@ export function CockpitOverview({
                       <button
                         type="button"
                         className="cr-action-icon-btn"
-                        title={`Edit ${j.name}`}
+                        aria-label={`Edit ${j.name}`}
                         onClick={() => onEditJob?.(j)}
                       >
                         <Pencil size={13} />
@@ -608,7 +607,7 @@ export function CockpitOverview({
                       <button
                         type="button"
                         className="cr-action-icon-btn danger"
-                        title={`Delete ${j.name}`}
+                        aria-label={`Delete ${j.name}`}
                         onClick={() => onDeleteJob?.(j)}
                       >
                         <Trash2 size={13} />

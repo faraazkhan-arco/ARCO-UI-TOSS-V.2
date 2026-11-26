@@ -9,7 +9,7 @@ import {
   useNodesState,
   useReactFlow,
 } from '@xyflow/react';
-import { Lock, Unlock } from 'lucide-react';
+import { Lock, Maximize2, Unlock } from 'lucide-react';
 import { FolderNode, JobNode, StreamEdge } from './StreamNodes';
 
 import '@xyflow/react/dist/style.css';
@@ -29,6 +29,7 @@ function Canvas({
   playBusyId,
   playBlockedReason,
   resetKey = 0,
+  onFullscreen = null,
 }) {
   const { setCenter, getZoom, fitView } = useReactFlow();
   const [locked, setLocked] = useState(false);
@@ -163,6 +164,15 @@ function Canvas({
         >
           {locked ? <Lock size={14} /> : <Unlock size={14} />}
         </ControlButton>
+        {onFullscreen ? (
+          <ControlButton
+            onClick={onFullscreen}
+            title="Full screen: open the flow in a large window"
+            aria-label="Open the flow in full screen"
+          >
+            <Maximize2 size={14} />
+          </ControlButton>
+        ) : null}
       </Controls>
       <MiniMap
         className="jsv-minimap"
