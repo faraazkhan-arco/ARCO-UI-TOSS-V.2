@@ -6376,3 +6376,204 @@
     animation-duration: 2.5s;
   }
 }
+
+/* ── Start Run wizard (NEXO S2-30) ── */
+.cr-modal-card.cr-wizard {
+  width: min(760px, calc(100vw - 32px));
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+.cr-wizard-body {
+  overflow-y: auto;
+  min-height: 0;
+}
+.cr-wizard-steps {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 18px;
+  list-style: none;
+  border-bottom: 1px solid var(--cr-border);
+  flex-wrap: wrap;
+}
+.cr-wizard-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--cr-text-muted);
+}
+.cr-wizard-step + .cr-wizard-step::before {
+  content: '';
+  width: 18px;
+  height: 1px;
+  background: var(--cr-border-strong);
+  margin-right: 2px;
+}
+.cr-wizard-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--cr-border-strong);
+  font-size: 11px;
+  font-weight: 700;
+}
+.cr-wizard-step.is-current {
+  color: var(--cr-text);
+  font-weight: 600;
+}
+.cr-wizard-step.is-current .cr-wizard-step-num,
+.cr-wizard-step.is-done .cr-wizard-step-num {
+  background: var(--cr-accent);
+  border-color: var(--cr-accent);
+  color: #ffffff;
+}
+.cr-wizard-value {
+  font-size: 12.5px;
+  color: var(--cr-text);
+}
+.cr-wizard-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.cr-wizard-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--cr-border);
+  border-radius: 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.cr-wizard-mode > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cr-wizard-mode.is-selected {
+  border-color: var(--cr-accent);
+  background-color: var(--cr-accent-tint);
+}
+.cr-wizard-preview-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cr-wizard-alert {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.cr-wizard-alert.is-warn {
+  background: var(--cr-st-running-bg);
+  color: var(--cr-st-running-fg);
+  border: 1px solid var(--cr-st-running);
+}
+.cr-wizard-alert.is-error {
+  background: var(--cr-st-failed-bg);
+  color: var(--cr-st-failed-fg);
+  border: 1px solid var(--cr-st-failed);
+}
+.cr-wizard-table-wrap {
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid var(--cr-border);
+  border-radius: 6px;
+}
+.cr-wizard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.cr-wizard-table th,
+.cr-wizard-table td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--cr-border);
+  white-space: nowrap;
+}
+.cr-wizard-table th {
+  position: sticky;
+  top: 0;
+  background: var(--cr-surface-subtle, var(--cr-surface));
+  font-weight: 600;
+  color: var(--cr-text-muted);
+}
+.cr-wizard-table tr.is-not-ordered td {
+  color: var(--cr-text-muted);
+}
+.cr-wizard-note {
+  display: block;
+  font-size: 11px;
+  color: var(--cr-text-muted);
+  white-space: normal;
+}
+.cr-wizard-empty {
+  text-align: center;
+  color: var(--cr-text-muted);
+}
+.cr-wizard-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+.cr-wizard-summary dt {
+  font-size: 11px;
+  color: var(--cr-text-muted);
+}
+.cr-wizard-summary dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cr-text);
+}
+.cr-wizard-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--cr-border);
+  border-radius: 6px;
+  background: var(--cr-surface-subtle, var(--cr-surface));
+}
+.cr-wizard-facts dt {
+  font-size: 11px;
+  color: var(--cr-text-muted);
+}
+.cr-wizard-facts dd {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--cr-text);
+}
+.cr-wizard-alert.is-info {
+  background: var(--cr-accent-tint);
+  color: var(--cr-text);
+  border: 1px solid var(--cr-border-strong);
+}
+.cr-wizard-muted {
+  color: var(--cr-text-muted);
+  font-style: italic;
+}
+.cr-wizard-npr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cr-wizard-npr input[type='date'] {
+  min-width: 150px;
+}
+.cr-wizard-npr select {
+  min-width: 64px;
+}

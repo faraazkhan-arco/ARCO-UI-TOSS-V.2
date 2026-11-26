@@ -74,6 +74,8 @@ export const eodSchedulerService = {
   approve: (env, digest) => send('post', E.approve(env), { digest }),
   setScheduler: (env, enabled) => send('post', E.scheduler(env), { enabled }),
   runNow: (env, body) => send('post', E.runNow(env), body),
+  // What run-now with this body would plan (timing_mode, npr_start_at, business_date, folders): { jobs, warnings }. Starts nothing.
+  previewRun: (env, body) => send('post', E.runPreview(env), body),
   recordExecution: (env, body) => send('post', E.recordExecution(env), body),
   getCommand: (env, id) => get(E.command(env, id)),
 

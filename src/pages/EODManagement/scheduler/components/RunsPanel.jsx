@@ -8,6 +8,7 @@ import { eodSchedulerService as svc, errorText } from '@services/eodSchedulerSer
 import { formatDuration, jobTone, runTone, secondsBetween, formatFullDateTime } from '../schedulerModel';
 import { findFreshRun, getSmartPollInterval } from '../scheduleSpec';
 import { usePolling, useResource } from '../useResource';
+import { formatPlanned } from '../../cockpit/runWizardModel';
 
 import { PanelSkeleton } from './SchedulerSkeletons';
 import './RunsPanel.css';
@@ -338,9 +339,13 @@ export function RunDetail({ env, runId, onChanged }) {
   const visibleJobs = jobFilter === 'issues' ? notOk : jobs;
   const duration = run.ended ? secondsBetween(run.started, run.ended) : null;
 
+  // NEXO S2-30: how a forced run was timed (run detail carries timing_mode, npr_start_at, business_date).
+  const timingMode = run.timing_mode ? (run.timing_mode === 'RELATIVE' ? 'Relative' : 'ASAP') : null;
   const meta = [
     ['Type', run.run_type],
-    ['Business date', run.odate],
+    ['Business date', run.business_date || run.odate || '—'],
+    ...(timingMode ? [['Timing', timingMode]] : []),
+    ...(run.timing_mode === 'RELATIVE' && run.npr_start_at ? [['NPR start', formatPlanned(run.npr_start_at)]] : []),
     ['Started', shortTime(run.started)],
     ['Ended', run.ended ? shortTime(run.ended) : 'still running'],
     ['Duration', duration != null ? formatDuration(duration) : running ? 'running…' : '—'],
