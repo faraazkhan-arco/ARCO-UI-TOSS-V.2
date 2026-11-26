@@ -152,7 +152,7 @@ export function JobDetailDrawer({
   const handleAction = async (action) => {
     setActionBusy(true);
     try {
-      await onJobAction?.(jobName, action);
+      await onJobAction?.(jobName, action, job);
     } finally {
       setActionBusy(false);
     }
@@ -175,22 +175,13 @@ export function JobDetailDrawer({
     setPredModalOpen(false);
     setActionBusy(true);
     try {
-      toast.info(`Executing ${incompletePreds.length} predecessor(s) before running ${jobName}...`);
-      for (const p of incompletePreds) {
-        await onJobAction?.(p.name, 'rerun');
-      }
-      await onJobAction?.(jobName, 'rerun');
-      toast.success(`Dispatched rerun for predecessors (${incompletePreds.map((p) => p.name).join(', ')}) followed by ${jobName}.`);
+      // One request: the engine runs the incomplete prerequisites itself, then this job. Separate per-predecessor runs would overlap.
+      await onJobAction?.(jobName, 'rerun', job);
     } catch (err) {
       toast.error(errorText(err));
     } finally {
       setActionBusy(false);
     }
-  };
-
-  const handleForceRerun = async () => {
-    setPredModalOpen(false);
-    await handleAction('rerun');
   };
 
   const reloadLog = async () => {
@@ -443,20 +434,12 @@ export function JobDetailDrawer({
               Cancel
             </Button>
             <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleForceRerun}
-              title="Force run this job without waiting for predecessors"
-            >
-              Force Rerun Alone
-            </Button>
-            <Button
               variant="primary"
               size="sm"
               onClick={handleRerunChain}
               isLoading={actionBusy}
             >
-              Rerun Predecessors in Sequence First
+              Run with prerequisites
             </Button>
           </div>
         }
@@ -513,8 +496,8 @@ export function JobDetailDrawer({
           </div>
 
           <p className="cr-pred-help-text">
-            To ensure data integrity and workflow continuity, choose <strong>&quot;Rerun Predecessors in Sequence First&quot;</strong> to
-            automatically trigger the pending predecessors in order followed by {jobName}.
+            The engine runs the incomplete prerequisites in dependency order, then <strong>{jobName}</strong>.
+            Prerequisites that already succeeded in this run are not run again.
           </p>
         </div>
       </AdminModal>
