@@ -765,7 +765,7 @@ export function WorkflowPanel({ env, onRunStarted }) {
                     {query ? `${jobs.length} of ${activeJobs.length}` : jobs.length}
                   </span>
                 </div>
-                <label className="eodw-search">
+                <label className="eodw-search eodsch-search-control">
                   <Search size={14} aria-hidden="true" />
                   <input
                     type="search"

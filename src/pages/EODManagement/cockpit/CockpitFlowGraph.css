@@ -1,14 +1,126 @@
 /* Control Run Cockpit, Flow tab: hosts the Workflow tab's graph (DependencyGraph). */
 .cr-flow-container {
   min-height: 700px;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.cr-flow-container .cr-flow-stats-header {
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--cr-surface);
+  border-bottom-color: var(--cr-border);
+}
+
+.cr-flow-container .cr-flow-stats-header .eodw-stats {
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 10px;
+}
+
+.cr-flow-container .cr-flow-stats-header .eodw-stat {
+  min-height: 60px;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+.cr-flow-container .cr-flow-stats-header .eodw-stat-value {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cr-flow-container .cr-flow-stats-header .eodw-stat-label {
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+
+.cr-flow-container .cr-flow-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--cr-surface);
+  border-bottom-color: var(--cr-border);
+}
+
+.cr-flow-container .cr-flow-search-box {
+  flex: 1 1 240px;
+  width: auto;
+  min-width: 180px;
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.cr-flow-container .cr-flow-search-box:focus-within {
+  border-color: var(--cr-accent);
+  background: var(--cr-surface);
+  box-shadow: 0 0 0 3px var(--cr-accent-tint);
+}
+
+.cr-flow-container .cr-search-input {
+  min-width: 0;
+  font-size: 12px;
+}
+
+.cr-flow-folder-select-wrap {
+  flex: 0 1 auto;
+}
+
+.cr-flow-folder-select-wrap .cr-field-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cr-flow-container .cr-flow-chips {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.cr-flow-container .cr-fchip {
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.cr-flow-container .cr-fchip:focus-visible {
+  outline: 2px solid var(--cr-accent);
+  outline-offset: 2px;
+}
+
+.cr-flow-container .cr-flow-filter-indicator {
+  min-height: 30px;
+  padding: 4px 10px;
+  color: var(--cr-text);
+  background: var(--cr-surface-subtle);
+  border-color: var(--cr-border);
+  border-radius: 8px;
+}
+
+.cr-flow-container .cr-flow-filter-count,
+.cr-flow-container .cr-flow-clear-btn {
+  color: var(--cr-accent);
 }
 
 .cr-rf-wrap {
   flex: 1;
   display: flex;
   min-height: 480px;
-  padding: 10px 12px 12px;
+  padding: 12px;
   box-sizing: border-box;
+  background: var(--cr-canvas-bg);
 }
 
 .cr-rf-wrap .rf-graph-container {
@@ -39,27 +151,30 @@
   align-items: center;
   justify-content: center;
   padding: 2vh 2vw;
-  background: rgba(8, 15, 30, 0.6);
+  background: rgba(8, 15, 30, 0.68);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
 }
 
 .cr-flow-fs-shell {
   display: flex;
   flex-direction: column;
-  width: 96vw;
-  height: 94vh;
+  width: min(98vw, 1920px);
+  height: 96vh;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--surface-primary, #fff);
   border: 1px solid var(--border-secondary, #e2e8f0);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.4);
 }
 
 .cr-flow-fs-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--border-secondary, #e2e8f0);
+  background: var(--surface-primary, #fff);
 }
 
 .cr-flow-fs-title {
@@ -67,6 +182,12 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  gap: 3px;
+}
+
+.cr-flow-fs-title strong {
+  color: var(--text-primary, #0f172a);
+  font-size: 14px;
 }
 
 .cr-flow-fs-title span {
@@ -78,6 +199,7 @@
   display: flex;
   flex: 1;
   min-height: 0;
+  background: var(--bg-secondary, #f8fafc);
 }
 
 .cr-flow-fs-body .jsv-flow {
@@ -91,42 +213,50 @@
   inset: 0;
 }
 
-/* Flow buttons: same look as the primary buttons (Add job), white text in both themes */
+/* Flow controls use the cockpit accent; unselected layout options stay neutral. */
 .cr-flow-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
+  min-height: 32px;
+  padding: 6px 11px;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: #006633;
+  border-radius: 7px;
+  border: 1px solid var(--cr-accent, #006633);
+  background: var(--cr-accent, #006633);
   color: #ffffff;
   cursor: pointer;
   transition:
-    filter 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
     box-shadow 0.15s ease;
 }
 
 .cr-flow-btn:hover {
-  filter: brightness(1.12);
+  filter: brightness(1.08);
 }
 
 .cr-flow-btn:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 1px;
-  box-shadow: 0 0 0 4px #006633;
+  outline: 2px solid var(--cr-accent, #006633);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--cr-accent-tint, rgba(0, 102, 51, 0.16));
 }
 
-/* The layout that is not selected stays lighter, text stays white */
 .cr-flow-btn[aria-pressed='false'] {
-  background: #4d8a6c;
+  background: var(--cr-surface, #fff);
+  border-color: var(--cr-border-strong, #cbd5e1);
+  color: var(--cr-text, #0f172a);
+}
+
+[data-theme='dark'] .cr-cockpit .cr-flow-btn:not([aria-pressed='false']) {
+  color: #0f172a;
 }
 
 .cr-flow-btn svg {
-  color: #ffffff;
+  color: currentColor;
 }
 
 .cr-flow-fs-head > .cr-flow-btn:last-child {
@@ -136,8 +266,8 @@
 }
 
 .cr-flow-fs-head > .cr-flow-btn:last-child:hover {
-  background: transparent;
-  border-color: var(--border-secondary, #e2e8f0);
+  background: var(--bg-secondary, #f8fafc);
+  border-color: var(--border-primary, #cbd5e1);
   color: var(--text-primary, #0f172a);
   filter: none;
 }
@@ -149,4 +279,48 @@
 
 .cr-flow-fs-head > .cr-flow-btn:last-child svg {
   color: currentColor;
+}
+
+@media (max-width: 760px) {
+  .cr-flow-container {
+    min-height: 620px;
+  }
+
+  .cr-flow-container .cr-flow-stats-header,
+  .cr-flow-container .cr-flow-toolbar {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .cr-flow-container .cr-flow-search-box {
+    flex-basis: 100%;
+  }
+
+  .cr-flow-container .cr-flow-chips {
+    gap: 6px;
+  }
+
+  .cr-flow-fs-overlay {
+    padding: 0;
+  }
+
+  .cr-flow-fs-shell {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .cr-flow-fs-head {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-flow-container .cr-flow-search-box,
+  .cr-flow-container .cr-fchip,
+  .cr-flow-btn {
+    transition: none;
+  }
 }

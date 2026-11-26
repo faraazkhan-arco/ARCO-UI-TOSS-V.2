@@ -723,7 +723,7 @@ function DependencyGraphCanvas({
       <div className="rf-graph-toolbar">
         <div className="rf-toolbar-left">
           {/* Search Box */}
-          <div className="rf-search-box">
+          <div className="rf-search-box eodsch-search-control">
             <Search size={13} />
             <input
               type="text"
@@ -737,6 +737,7 @@ function DependencyGraphCanvas({
                 type="button"
                 className="rf-search-clear"
                 onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
                 title="Clear search"
               >
                 ✕

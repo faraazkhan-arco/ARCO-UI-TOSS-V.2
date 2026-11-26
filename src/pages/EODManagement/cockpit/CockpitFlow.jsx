@@ -389,7 +389,7 @@ export function CockpitFlow({
 
       {/* Workflow filter, search, status chips, follow */}
       <div className="cr-flow-toolbar">
-        <div className="cr-flow-search-box">
+        <div className="cr-flow-search-box eodsch-search-control">
           <CockpitIcon name="i-search" className="sm" />
           <input
             type="search"

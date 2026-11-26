@@ -632,7 +632,7 @@ export function RunsPanel({ env, focusRun }) {
         </div>
 
         <div className="eodr-filters">
-          <label className="eodr-search">
+          <label className="eodr-search eodsch-search-control">
             <Search size={14} aria-hidden="true" />
             <input
               type="search"

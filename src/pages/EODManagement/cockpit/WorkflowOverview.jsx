@@ -722,32 +722,15 @@ export function WorkflowOverview({
 
           <div className="cr-jobs-header-actions">
             <div
-              className="cr-jobs-search-wrap"
-              style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+              className="cr-jobs-search-wrap eodsch-search-control"
             >
-              <Search
-                size={14}
-                className="cr-search-icon"
-                style={{
-                  position: 'absolute',
-                  right: '10px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--cr-text-muted)',
-                  pointerEvents: 'none',
-                  zIndex: 2,
-                }}
-              />
+              <Search size={14} className="cr-search-icon" />
               <input
                 type="text"
                 placeholder="Search jobs, commands or target..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="cr-jobs-search-input"
-                style={{
-                  paddingRight: '34px',
-                  boxSizing: 'border-box',
-                }}
               />
             </div>
 
@@ -810,6 +793,7 @@ export function WorkflowOverview({
                       <button
                         type="button"
                         className="cr-action-icon-btn"
+                        aria-label={`Run ${j.name}`}
                         title={`Run ${j.name}`}
                         onClick={() =>
                           onPlayJob
@@ -821,7 +805,8 @@ export function WorkflowOverview({
                       </button>
                       <button
                         type="button"
-                        className="cr-action-icon-btn"
+                        className="cr-action-icon-btn edit"
+                        aria-label={`Edit ${j.name}`}
                         title={`Edit ${j.name}`}
                         onClick={() => onEditJob?.(j)}
                       >
@@ -830,6 +815,7 @@ export function WorkflowOverview({
                       <button
                         type="button"
                         className="cr-action-icon-btn danger"
+                        aria-label={`Delete ${j.name}`}
                         title={`Delete ${j.name}`}
                         onClick={() => onDeleteJob?.(j)}
                       >
