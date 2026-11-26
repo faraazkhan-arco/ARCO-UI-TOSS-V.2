@@ -206,15 +206,9 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   }, [view?.folders, def.data?.jobs]);
 
   // Look across ALL environment runs for any actively running execution
-  const activeRunningRun = runs.find((r) => {
-    const isRun = ['RUNNING', 'PAUSED', 'QUEUED'].includes(String(r.status || '').toUpperCase());
-    if (!isRun) return false;
-    if (r.started_at || r.started) {
-      const ageMs = Date.now() - new Date(r.started_at || r.started).getTime();
-      if (ageMs > 30 * 60 * 1000) return false;
-    }
-    return true;
-  });
+  const activeRunningRun = runs.find((r) =>
+    ['RUNNING', 'PAUSED', 'QUEUED'].includes(String(r.status || '').toUpperCase()),
+  );
 
   // A run that started recently (within 60s), even if it already completed (e.g. short job finished in 2-3s)
   const freshRun = useMemo(() => findFreshRun(runs, Date.now()), [runs, tick]);
@@ -1105,13 +1099,14 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const handleTogglePause = async () => {
     if (!currentRunId) return;
     const nextPaused = !isPaused;
-    setIsRunPaused(nextPaused);
     try {
       if (nextPaused) {
-        await svc.pauseRun?.(env, currentRunId).catch(() => { });
+        await svc.pauseRun(env, currentRunId);
+        setIsRunPaused(true);
         toast.success(`Run #${currentRunId} paused. Dispatch has been halted.`);
       } else {
-        await svc.resumeRun?.(env, currentRunId).catch(() => { });
+        await svc.resumeRun(env, currentRunId);
+        setIsRunPaused(false);
         toast.success(`Run #${currentRunId} resumed. Continuing batch execution.`);
       }
       await Promise.all([runDetail.reload(true), runsList.reload(true)]);
@@ -1121,6 +1116,11 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   };
 
   const handleJobAction = async (jobName, action, jobObj) => {
+    if (['skip', 'hold', 'release'].includes(String(action || '').toLowerCase())) {
+      toast.info('Skip, hold, and release actions are disabled in the POC.');
+      return;
+    }
+
     let targetRunId = currentRunId;
     if (!targetRunId || targetRunId === 'current_workflow') {
       const candidate = activeRunningRun || runs[0];
@@ -1128,13 +1128,21 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     }
 
     if (action === 'run' || action === 'rerun') {
-      if (!validateExecutionPreflight()) {
+      const allJobs = enrichedDefinition?.jobs || run?.jobs || [];
+      const jobMap = new Map(allJobs.map((j) => [j.name, j]));
+      const jobFolder =
+        jobObj?.folder ||
+        jobObj?.group ||
+        jobMap.get(jobName)?.folder ||
+        jobMap.get(jobName)?.group ||
+        (scope.type === 'workflow' ? scope.folder : '') ||
+        '';
+
+      if (!validateExecutionPreflight(jobFolder ? [jobFolder] : undefined)) {
         return;
       }
 
       // Check dependency predecessors
-      const allJobs = enrichedDefinition?.jobs || run?.jobs || [];
-      const jobMap = new Map(allJobs.map((j) => [j.name, j]));
       const predsSet = closure(jobName, jobMap, 'predecessors');
       const preds = Array.from(predsSet);
 
@@ -1150,7 +1158,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
       if (isRunningBatch && targetRunId) {
         try {
           for (const p of preds) {
-            await svc.cockpitJobAction(env, targetRunId, p, 'rerun').catch(() => { });
+            await svc.cockpitJobAction(env, targetRunId, p, 'rerun');
           }
           await svc.cockpitJobAction(env, targetRunId, jobName, 'rerun');
           toast.success(
@@ -1163,8 +1171,17 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         return;
       }
 
-      // If no run is currently active, start execution for the batch
-      await handleStartRun();
+      // If no run is currently active, start a single-job run (never the whole XML)
+      await submitRun(
+        {
+          ...(jobFolder ? { folders: [jobFolder] } : {}),
+          job: jobName,
+          name: `Job: ${jobName}`,
+          allow_overlap: false,
+          ...(reuseRunId ? { reuse_run: reuseRunId } : {}),
+        },
+        `Started single-job run for ${jobName}.`,
+      );
       return;
     }
 
