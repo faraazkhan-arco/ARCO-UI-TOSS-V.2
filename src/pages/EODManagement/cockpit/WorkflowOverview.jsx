@@ -17,6 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import { CockpitIcon } from './IconSprite';
+import { JobStateBadge } from './JobStateBadge';
+import { overviewBucket, overviewCounts, overviewFilters, overviewJobs, runOnlyJobs } from './overviewModel';
 import { trend, niceTicks } from './rundashUtils';
 import { formatClockTime } from '../scheduler/schedulerModel';
 import { timingText } from './runWizardModel';
@@ -80,59 +82,22 @@ export function WorkflowOverview({
       }
     }
 
-    // 1. From active or staged run (overlay onto definition so command/target are never lost)
+    const definitionList = Array.from(defMap.values());
     if (run?.jobs && run.jobs.length > 0) {
       const filtered = run.jobs.filter(matchesFolder);
       const targetList = filtered.length > 0 ? filtered : (run.jobs.every(matchesFolder) ? run.jobs : []);
-      if (targetList.length > 0) {
-        return targetList.map((rj) => {
-          const dj = defMap.get(rj.name) || {};
-          return {
-            ...dj,
-            ...rj,
-            target: rj.target || dj.target,
-            command: rj.command || dj.command,
-            schedule: rj.schedule || dj.schedule,
-            nodeid: rj.nodeid || dj.nodeid,
-            sub_application: rj.sub_application || dj.sub_application,
-            sub_app: rj.sub_app || dj.sub_app,
-            predecessors: rj.predecessors?.length ? rj.predecessors : (dj.predecessors || []),
-          };
-        });
-      }
+      if (targetList.length > 0) return overviewJobs(definitionList, targetList);
     }
 
-    return Array.from(defMap.values());
+    return definitionList;
   }, [run?.jobs, definition?.jobs, folders, folderName]);
 
   // Counts specific to this workflow
-  const counts = useMemo(() => {
-    let done = 0;
-    let failed = 0;
-    let running = 0;
-    let on_hold = 0;
-    let waiting = 0;
+  const counts = useMemo(() => overviewCounts(allJobs), [allJobs]);
+  const runCounts = useMemo(() => overviewCounts(runOnlyJobs(allJobs)), [allJobs]);
 
-    for (const j of allJobs) {
-      const st = String(j.status || '').toUpperCase();
-      if (['DONE', 'SUCCESS', 'FINISHED', 'OK'].includes(st)) done++;
-      else if (['FAILED', 'ERROR', 'NOTOK', 'KILLED'].includes(st)) failed++;
-      else if (['RUNNING', 'ACTIVE', 'QUEUED'].includes(st)) running++;
-      else if (['ON HOLD', 'ON_HOLD', 'HOLD'].includes(st)) on_hold++;
-      else waiting++;
-    }
-    return {
-      total: allJobs.length,
-      done,
-      failed,
-      running,
-      on_hold,
-      waiting,
-    };
-  }, [allJobs]);
-
-  const total = counts.total;
-  const completed = counts.done;
+  const total = runCounts.total;
+  const completed = runCounts.done;
   const isFinished =
     run?.status?.toLowerCase() === 'finished' ||
     run?.status?.toLowerCase() === 'done' ||
@@ -347,14 +312,7 @@ export function WorkflowOverview({
   const filteredJobs = useMemo(() => {
     return allJobs.filter((j) => {
       // 1. Status Filter
-      if (statusFilter !== 'ALL') {
-        const st = String(j.status || '').toUpperCase();
-        if (statusFilter === 'DONE' && !['DONE', 'SUCCESS', 'FINISHED', 'OK'].includes(st)) return false;
-        if (statusFilter === 'FAILED' && !['FAILED', 'ERROR', 'NOTOK', 'KILLED'].includes(st)) return false;
-        if (statusFilter === 'RUNNING' && !['RUNNING', 'ACTIVE', 'QUEUED'].includes(st)) return false;
-        if (statusFilter === 'HOLD' && !['ON HOLD', 'ON_HOLD', 'HOLD'].includes(st)) return false;
-        if (statusFilter === 'WAITING' && !['WAITING', 'SUBMITTED', 'PENDING'].includes(st) && st !== '') return false;
-      }
+      if (statusFilter !== 'ALL' && overviewBucket(j) !== statusFilter) return false;
       // 2. Search Query Filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -707,14 +665,7 @@ export function WorkflowOverview({
 
             {/* Status Filter Buttons */}
             <div className="cr-jobs-status-filters" role="tablist">
-              {[
-                { id: 'ALL', label: 'All', count: counts.total },
-                { id: 'DONE', label: 'Done', count: counts.done },
-                { id: 'FAILED', label: 'Failed', count: counts.failed },
-                { id: 'RUNNING', label: 'Running', count: counts.running },
-                { id: 'HOLD', label: 'On Hold', count: counts.on_hold },
-                { id: 'WAITING', label: 'Waiting', count: counts.waiting },
-              ].map((f) => (
+              {overviewFilters(counts).map((f) => (
                 <button
                   key={f.id}
                   type="button"
@@ -788,13 +739,7 @@ export function WorkflowOverview({
                       <code>{j.command || '—'}</code>
                     </td>
                     <td className="cr-job-status-cell">
-                      <span
-                        className={`cr-job-status-pill status-${String(j.status || 'waiting')
-                          .toLowerCase()
-                          .replace(/\s+/g, '-')}`}
-                      >
-                        {j.status || 'Waiting'}
-                      </span>
+                      <JobStateBadge job={j} />
                     </td>
                     <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
                       <button
