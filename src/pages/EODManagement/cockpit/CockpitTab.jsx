@@ -653,6 +653,10 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         ended_at: rj?.ended_at || j.ended_at,
         exit_code: rj?.exit_code ?? j.exit_code,
         duration_seconds: rj?.duration_seconds ?? j.duration_seconds,
+        state: rj?.state ?? j.state ?? '',
+        waiting_reason: rj?.waiting_reason ?? j.waiting_reason ?? '',
+        blocked_by: rj?.blocked_by ?? j.blocked_by ?? [],
+        attempt_id: rj?.attempt_id ?? j.attempt_id ?? '',
         predecessors: Array.from(predsMap.get(j.name) || []),
         successors: Array.from(succsMap.get(j.name) || []),
       };

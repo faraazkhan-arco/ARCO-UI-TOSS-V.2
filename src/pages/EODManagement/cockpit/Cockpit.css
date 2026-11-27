@@ -6577,3 +6577,144 @@
 .cr-wizard-npr select {
   min-width: 64px;
 }
+
+.cr-job-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.cr-job-state.is-xs {
+  padding: 1px 6px;
+  font-size: 10px;
+  border-radius: 10px;
+}
+.cr-job-state.state-planned,
+.cr-job-state.state-none {
+  background: var(--cr-st-waiting-bg, var(--bg-tertiary));
+  color: var(--cr-st-waiting-fg, var(--text-secondary));
+  border-color: var(--cr-st-waiting, var(--border-secondary));
+  border-style: dashed;
+}
+.cr-job-state.state-waiting {
+  background: var(--cr-st-queued-bg, var(--c-info-light));
+  color: var(--cr-st-queued-fg, var(--c-info));
+  border-color: var(--cr-st-queued, var(--c-info));
+}
+.cr-job-state.state-running {
+  background: var(--cr-st-running-bg, var(--c-warning-light));
+  color: var(--cr-st-running-fg, var(--text-primary));
+  border-color: var(--cr-st-running, var(--c-warning));
+}
+.cr-job-state.state-succeeded {
+  background: var(--cr-st-done-bg, var(--c-success-light));
+  color: var(--cr-st-done-fg, var(--c-success));
+  border-color: var(--cr-st-done, var(--c-success));
+}
+.cr-job-state.state-failed {
+  background: var(--cr-st-failed-bg, var(--c-danger-light));
+  color: var(--cr-st-failed-fg, var(--c-danger));
+  border-color: var(--cr-st-failed, var(--c-danger));
+}
+.cr-job-state.state-unknown {
+  background: repeating-linear-gradient(
+      135deg,
+      var(--cr-st-hold-bg, var(--bg-tertiary)) 0 4px,
+      transparent 4px 8px
+    ),
+    var(--cr-st-hold-bg, var(--bg-tertiary));
+  color: var(--cr-st-hold-fg, var(--text-primary));
+  border-color: var(--cr-st-hold, var(--text-secondary));
+  border-style: dashed;
+}
+.cr-job-state.state-cancelled {
+  background: transparent;
+  color: var(--cr-text-muted, var(--text-secondary));
+  border-color: var(--cr-text-muted, var(--text-secondary));
+}
+.cr-job-state.state-skipped {
+  background: transparent;
+  color: var(--cr-text-muted, var(--text-secondary));
+  border-color: var(--cr-border-strong, var(--border-secondary));
+  border-style: dotted;
+}
+.cr-job-state-spin {
+  animation: cr-job-state-spin 1.2s linear infinite;
+}
+@keyframes cr-job-state-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-job-state-spin {
+    animation: none;
+  }
+}
+
+.cr-drawer-waiting {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--cr-st-queued, var(--c-info));
+  background: var(--cr-st-queued-bg, var(--c-info-light));
+  color: var(--cr-text, var(--text-primary));
+  font-size: 12px;
+}
+.cr-drawer-waiting.is-unknown {
+  border-style: dashed;
+  border-color: var(--cr-st-hold, var(--text-secondary));
+  background: var(--cr-st-hold-bg, var(--bg-tertiary));
+}
+.cr-drawer-waiting-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.cr-drawer-waiting-reason {
+  margin: 0 0 6px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.cr-drawer-waiting-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cr-text-muted, var(--text-secondary));
+  margin-bottom: 4px;
+}
+.cr-drawer-blockers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cr-drawer-blocker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 8px;
+  border-radius: 6px;
+  background: var(--cr-surface, var(--surface-primary));
+  border: 1px solid var(--cr-border, var(--border-secondary));
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}
+
+.cr-fchip.st-state-failed { color: var(--cr-st-failed); }
+.cr-fchip.st-state-unknown { color: var(--cr-st-hold); border-style: dashed; }
+.cr-fchip.st-state-running { color: var(--cr-st-running-fg); }
+.cr-fchip.st-state-waiting { color: var(--cr-st-queued-fg); }
+.cr-fchip.st-state-planned { color: var(--cr-st-waiting); }
+.cr-fchip.st-state-cancelled,
+.cr-fchip.st-state-skipped { color: var(--cr-text-muted); }
+.cr-fchip.st-state-succeeded { color: var(--cr-st-done-fg); }
