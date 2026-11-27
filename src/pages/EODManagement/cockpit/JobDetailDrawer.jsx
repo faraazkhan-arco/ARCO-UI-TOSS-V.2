@@ -6,7 +6,9 @@ import { targetLabel, formatFullDateTime } from '../scheduler/schedulerModel';
 import { AdminModal } from '@components/ui/AdminModal/AdminModal';
 import { Button } from '@components/ui/Button/Button';
 import { useToast } from '@hooks/useToast';
-import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, HelpCircle, Hourglass, XCircle } from 'lucide-react';
+import { JobStateBadge } from './JobStateBadge';
+import { blockedBy, jobState, waitingReason } from './jobStates';
 
 export function JobDetailDrawer({
   jobName,
@@ -122,12 +124,10 @@ export function JobDetailDrawer({
       }
     }
 
-    const COMPLETED_STATUSES = new Set(['DONE', 'SUCCESS', 'FINISHED', 'OK', 'COMPLETE', 'COMPLETED']);
-
     return Array.from(predSet).map((pName) => {
       const pJob = jobsMap.get(pName);
       const pStatus = pJob?.status || 'Waiting';
-      const isComplete = COMPLETED_STATUSES.has(String(pStatus).trim().toUpperCase());
+      const isComplete = jobState(pJob || { status: pStatus }) === 'succeeded';
       return {
         name: pName,
         status: pStatus,
@@ -147,7 +147,13 @@ export function JobDetailDrawer({
 
   const status = job?.status || 'Waiting';
   const group = job?.group || job?.folder || 'EOD-CORE';
-  const isRunning = status === 'Running';
+  const stateKey = jobState({ ...job, status });
+  const isRunning = stateKey === 'running';
+  // S2-31: why the job is not running yet, and which jobs it still waits for (from the API)
+  const reason = waitingReason(job);
+  const blockers = blockedBy(job);
+  const allJobsByName = new Map((allJobs || []).map((j) => [j.name, j]));
+  const showWaiting = (stateKey === 'waiting' || stateKey === 'planned') && (reason || blockers.length > 0);
 
   const handleAction = async (action) => {
     setActionBusy(true);
@@ -256,9 +262,7 @@ export function JobDetailDrawer({
 
           <div className="cr-drawer-meta-strip">
             <div className="cr-dms-left">
-              <span className={`cr-status-badge ${status.toLowerCase().replace(/\s+/g, '-')}`}>
-                {status}
-              </span>
+              <JobStateBadge job={{ ...job, status }} />
               <span className="cr-drawer-group-chip" style={{ borderLeftColor: getGroupColor(group) }}>
                 {group}
               </span>
@@ -302,6 +306,46 @@ export function JobDetailDrawer({
           <div className="cr-drawer-body">
             {activeTab === 'details' ? (
               <div className="cr-drawer-section">
+                {showWaiting && (
+                  <section className="cr-drawer-waiting" aria-label="Why this job is waiting">
+                    <div className="cr-drawer-waiting-title">
+                      <Hourglass size={14} aria-hidden="true" />
+                      {stateKey === 'waiting' ? 'Why it is waiting' : 'Not started yet'}
+                    </div>
+                    {reason && <p className="cr-drawer-waiting-reason">{reason}</p>}
+                    {blockers.length > 0 && (
+                      <>
+                        <div className="cr-drawer-waiting-label">
+                          {blockers.length === 1
+                            ? 'Blocked by 1 job that has not succeeded yet:'
+                            : `Blocked by ${blockers.length} jobs that have not succeeded yet:`}
+                        </div>
+                        <ul className="cr-drawer-blockers">
+                          {blockers.map((b) => (
+                            <li key={b} className="cr-drawer-blocker">
+                              <span>{b}</span>
+                              {allJobsByName.has(b) && <JobStateBadge job={allJobsByName.get(b)} size="xs" />}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </section>
+                )}
+
+                {stateKey === 'unknown' && (
+                  <section className="cr-drawer-waiting is-unknown" aria-label="Outcome unknown">
+                    <div className="cr-drawer-waiting-title">
+                      <HelpCircle size={14} aria-hidden="true" />
+                      Outcome unknown — needs review
+                    </div>
+                    <p className="cr-drawer-waiting-reason">
+                      {job?.error_message ||
+                        'The last attempt ended but its result could not be confirmed. Jobs that need this one are held until a person checks the target server and resolves it.'}
+                    </p>
+                  </section>
+                )}
+
                 <div className="cr-drawer-grid">
                   <div className="cr-drawer-prop-row is-full-width">
                     <span className="cr-dp-k">Command</span>
@@ -386,6 +430,13 @@ export function JobDetailDrawer({
                     <span className="cr-dp-k">Exit Code</span>
                     <span className="cr-dp-v mono">{job?.exit_code ?? '–'}</span>
                   </div>
+
+                  {job?.attempt_id && (
+                    <div className="cr-drawer-prop-row is-full-width">
+                      <span className="cr-dp-k">Attempt ID</span>
+                      <span className="cr-dp-v mono">{job.attempt_id}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -474,9 +525,7 @@ export function JobDetailDrawer({
                     <td className="cr-pred-job-name">{p.name}</td>
                     <td>{p.group}</td>
                     <td>
-                      <span className={`cr-status-badge ${p.status.toLowerCase().replace(/\s+/g, '-')}`}>
-                        {p.status}
-                      </span>
+                      <JobStateBadge job={p.job || { status: p.status }} />
                     </td>
                     <td>
                       {p.isComplete ? (

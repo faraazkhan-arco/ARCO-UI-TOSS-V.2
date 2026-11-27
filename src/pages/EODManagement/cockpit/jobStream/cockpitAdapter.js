@@ -29,6 +29,10 @@ export function streamDataFromCockpit(jobs = [], graph = null) {
       outConditions: [],
       rawXml: '',
       status: j.status || '',
+      // S2-31: the API's job state and why the job is not running yet (kept in the API's own field names)
+      state: j.state || '',
+      waiting_reason: j.waiting_reason || '',
+      blocked_by: Array.isArray(j.blocked_by) ? j.blocked_by : [],
       durationSeconds: j.duration_seconds ?? null,
     });
   });
