@@ -4,6 +4,7 @@ import { computeLayout, fitTransform, closure } from '../layout.js';
 import { runBars, criticalChain, tickStep, clock, dur } from '../timelineUtils.js';
 import { tiles, distribution, trend, groupRows } from '../rundashUtils.js';
 import { generateBatchDefinition, getRun10Data, getRun1Data } from '../cockpitData.js';
+import { isJobProblem, jobFixHint, listText, refusalMessage, refusedJobs } from '../preflightModel.js';
 
 test('cockpit layout computes 40 levels with 309 jobs', () => {
   const def = generateBatchDefinition();
@@ -271,4 +272,72 @@ test('subsequent polling updates of an active run preserve user-selected subtabs
   // 8. When a NEW, different run starts -> switches to 'overview'
   const run2 = { id: 'RUN-2', status: 'RUNNING' };
   assert.equal(onPollActiveRun(run2), 'overview');
+});
+
+const ok = (name) => ({ name, nodeid: 'ARCO_LINUX_01', target: { ok: true, target_name: 'Arco Server 1' } });
+const badCommand = {
+  name: 'dzdxdc',
+  nodeid: 'ARCO_LINUX_01',
+  target: {
+    ok: false,
+    code: 'SSH_COMMAND_NOT_PERMITTED',
+    message: 'the command is not permitted: EXECUTABLE_NOT_ABSOLUTE',
+  },
+};
+const notReady = {
+  name: 'CHK_PREP',
+  nodeid: 'ARCO_LINUX_02',
+  target: { ok: false, code: 'ENVIRONMENT_NOT_READY', message: 'the environment has no secret.' },
+};
+
+test('nothing to say when every job can be sent', () => {
+  assert.equal(refusalMessage([ok('A'), ok('B')]), '');
+  assert.equal(refusalMessage([]), '');
+  assert.equal(refusalMessage(undefined), '');
+});
+
+test('a refused command is a job problem, not a server problem', () => {
+  assert.equal(isJobProblem(badCommand), true);
+  assert.equal(isJobProblem(notReady), false);
+  const { jobProblems, serverProblems } = refusedJobs([ok('A'), badCommand, notReady]);
+  assert.deepEqual(jobProblems.map((j) => j.name), ['dzdxdc']);
+  assert.deepEqual(serverProblems.map((j) => j.name), ['CHK_PREP']);
+});
+
+test('a bad command names the job, the reason and how to fix it', () => {
+  const msg = refusalMessage([ok('A'), badCommand]);
+  assert.match(msg, /job "dzdxdc"/);
+  assert.match(msg, /SSH_COMMAND_NOT_PERMITTED/);
+  assert.match(msg, /EXECUTABLE_NOT_ABSOLUTE/);
+  assert.match(msg, /full path/);
+  assert.doesNotMatch(msg, /reachable|host|port|credentials/i);
+});
+
+test('job problems are reported before server problems', () => {
+  assert.match(refusalMessage([notReady, badCommand]), /job "dzdxdc"/);
+});
+
+test('several refused jobs are listed by name', () => {
+  const second = { ...badCommand, name: 'other_job' };
+  const msg = refusalMessage([badCommand, second]);
+  assert.match(msg, /2 jobs are not allowed to run: dzdxdc, other_job/);
+  assert.match(msg, /Problems to fix/);
+});
+
+test('a server problem points to the Target Server tab with the API reason', () => {
+  const msg = refusalMessage([notReady]);
+  assert.match(msg, /Node ID "ARCO_LINUX_02" is not ready \(ENVIRONMENT_NOT_READY\): the environment has no secret\./);
+  assert.match(msg, /Target Server tab/);
+  assert.doesNotMatch(msg, /secret\.\./);
+});
+
+test('fix hints follow the refusal code', () => {
+  assert.match(jobFixHint({ target: { code: 'INVALID_NODEID' } }), /Node ID/);
+  assert.match(jobFixHint({ target: { code: 'RUN_AS_UNSUPPORTED' } }), /Run As/);
+  assert.equal(jobFixHint({ target: { code: 'INTERPRETER_NOT_SUPPORTED', message: 'x' } }), "Edit the job's command.");
+});
+
+test('long lists are cut with a count of the rest', () => {
+  assert.equal(listText(['a', 'b']), 'a, b');
+  assert.equal(listText(['a', 'b', 'c', 'd', 'e', 'f']), 'a, b, c, d +2 more');
 });

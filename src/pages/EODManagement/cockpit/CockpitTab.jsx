@@ -14,6 +14,7 @@ import { StartRunModal } from './StartRunModal';
 import { RunWorkflowsModal } from './RunWorkflowsModal';
 import { PlayJobModal } from './PlayJobModal';
 import { closure } from './layout';
+import { refusalMessage } from './preflightModel';
 import { WorkflowFilesModal } from '../scheduler/components/WorkflowFilesModal';
 import { DeleteDialog } from '../scheduler/components/DeleteDialog';
 import { JobFormModal } from '../scheduler/components/JobFormModal';
@@ -930,30 +931,9 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
       return false;
     }
 
-    // 2. Check for mapped Node IDs whose target servers failed connectivity / auth / secret check
-    const unreachableJobs = allJobs.filter((j) => j.target && j.target.ok === false);
-    if (unreachableJobs.length > 0) {
-      const failedTargets = [
-        ...new Set(
-          unreachableJobs.map(
-            (j) =>
-              `${j.target?.target_name || j.nodeid || j.name} (${j.target?.code || 'UNREACHABLE'})`,
-          ),
-        ),
-      ];
-
-      if (failedTargets.length > 1) {
-        toast.error(
-          `Cannot execute workflow: Target servers for ${failedTargets.length} nodes failed connection checks: ${formatList(failedTargets)}. Please verify host address, port, credentials, and SSH keys in Environment Settings.`,
-          { duration: 7000 },
-        );
-      } else {
-        const singleJob = unreachableJobs[0];
-        toast.error(
-          `Cannot execute workflow: Target server for Node ID "${singleJob.nodeid || singleJob.name}" is not reachable (${singleJob.target?.code || 'UNREACHABLE'}). Please verify host, port, and credentials in Environment Settings.`,
-          { duration: 7000 },
-        );
-      }
+    const refusal = refusalMessage(allJobs);
+    if (refusal) {
+      toast.error(refusal, { duration: 9000 });
       return false;
     }
 
