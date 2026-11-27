@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JOB_STATES, jobState, countStates, waitingSummary, blockedBy, stateInfo } from '../jobStates.js';
 
-test('the 8 POC job states, each with a label, tone and glyph', () => {
+test('every job state has a label, tone and glyph', () => {
   assert.deepEqual(
     JOB_STATES.map((s) => s.key).sort(),
     ['cancelled', 'failed', 'planned', 'running', 'skipped', 'succeeded', 'unknown', 'waiting'],

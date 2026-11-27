@@ -51,7 +51,6 @@ const jobKey = (name) =>
     .trim()
     .toUpperCase();
 
-// Status chips in this order; a chip is shown when at least one job is in that state (Waiting and Succeeded always).
 const CHIP_STATES = ['failed', 'unknown', 'running', 'waiting', 'planned', 'cancelled', 'skipped', 'succeeded'];
 const ALWAYS_CHIPS = new Set(['waiting', 'succeeded']);
 
@@ -283,7 +282,6 @@ export function CockpitFlow({
     return () => document.removeEventListener('keydown', onKey);
   }, [fullscreen]);
 
-  // Follow mode: the selected job, else running, else failed, else unknown, else waiting, else succeeded
   const focalJob = useMemo(() => {
     if (!jobs.length) return null;
     const firstIn = (key) => jobs.find((j) => jobState(j) === key);

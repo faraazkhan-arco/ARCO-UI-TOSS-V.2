@@ -12,16 +12,11 @@ const ICONS = {
   skipped: SkipForward,
 };
 
-/** The glyph of a state key alone (filter chips); null for an unknown key. */
 export function JobStateIcon({ state, size = 12 }) {
   const Icon = ICONS[state];
   return Icon ? <Icon size={size} aria-hidden="true" /> : null;
 }
 
-/**
- * A job's state as colour + glyph + word (never colour alone). Falls back to the raw status text when the row has no known state.
- * `size` is 'sm' (tables, drawer) or 'xs' (flow nodes).
- */
 export function JobStateBadge({ job, size = 'sm', className = '' }) {
   const key = jobState(job);
   const info = stateInfo(key);

@@ -31,7 +31,6 @@ const seconds = (n) => {
 /** A command / dummy job. */
 export const JobNode = memo(function JobNode({ data, selected, targetPosition, sourcePosition }) {
   const { job, dim, onPlay, playBusy, playTitle } = data;
-  // Flow tab: the job's state (8 POC states) drives the badge and the card edge; the review dialog (no status) is unchanged.
   const stateKey = job.status || job.state ? jobState(job) : null;
   const tone = stateKey ? stateInfo(stateKey).tone : job.status ? statusTone(job.status) : null;
   const waitLine = stateKey === 'waiting' || stateKey === 'planned' ? waitingSummary(job) : '';
