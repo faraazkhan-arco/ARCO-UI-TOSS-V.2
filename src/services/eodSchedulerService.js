@@ -113,6 +113,8 @@ export const eodSchedulerService = {
   cancelRun: (env, id) => send('post', E.runCancel(env, id)),
   pauseRun: (env, id) => send('post', E.runPause(env, id)),
   resumeRun: (env, id) => send('post', E.runResume(env, id)),
+  resolveJob: (env, runId, job, outcome, note) =>
+    send('post', E.runJobResolve(env, runId, job), { outcome, note }),
 
   // SSH target servers, secrets and NODEID mappings
   listTargets: (env) => get(E.targets(env)),

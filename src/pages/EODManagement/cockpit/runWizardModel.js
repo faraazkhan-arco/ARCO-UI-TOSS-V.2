@@ -213,3 +213,17 @@ export function plannedWindow(rows) {
   const byInstant = [...planned].sort((a, b) => new Date(a) - new Date(b));
   return { first: byInstant[0], last: byInstant[byInstant.length - 1] };
 }
+
+export function timingLabel(mode) {
+  const m = String(mode ?? '').trim().toUpperCase();
+  if (m === ASAP) return 'ASAP';
+  if (m === RELATIVE) return 'Relative';
+  return '';
+}
+
+export function timingText(run) {
+  const label = timingLabel(run?.timing_mode);
+  if (!label) return '—';
+  if (label === 'Relative' && run?.npr_start_at) return `Relative · NPR start ${formatPlanned(run.npr_start_at)}`;
+  return label;
+}

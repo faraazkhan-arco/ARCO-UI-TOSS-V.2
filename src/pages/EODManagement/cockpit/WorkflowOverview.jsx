@@ -19,6 +19,7 @@ import {
 import { CockpitIcon } from './IconSprite';
 import { trend, niceTicks } from './rundashUtils';
 import { formatClockTime } from '../scheduler/schedulerModel';
+import { timingText } from './runWizardModel';
 
 export function formatJobTarget(target, nodeid) {
   if (!target) return nodeid || '—';
@@ -579,6 +580,12 @@ export function WorkflowOverview({
                     : `#${run?.id || '—'} · ${folderName}`}
                 </span>
               </div>
+              {!isReady && (
+                <div className="cr-rs-row">
+                  <span className="cr-rs-key">Timing</span>
+                  <span className="cr-rs-val">{timingText(run)}</span>
+                </div>
+              )}
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Total Jobs</span>
                 <span className="cr-rs-val bold">{total}</span>

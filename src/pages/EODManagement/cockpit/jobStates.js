@@ -82,3 +82,14 @@ export function waitingSummary(job) {
   if (blockers.length) parts.push(`waits for ${blockers.join(', ')}`);
   return parts.join(' · ');
 }
+
+export const RESOLVE_SUCCESS = 'SUCCESS';
+export const RESOLVE_FAILED = 'FAILED';
+
+export function isResolvable(job) {
+  return jobState(job) === 'unknown';
+}
+
+export function resolveNoteError(note) {
+  return String(note ?? '').trim() ? '' : 'Add a note saying what you checked on the target server.';
+}

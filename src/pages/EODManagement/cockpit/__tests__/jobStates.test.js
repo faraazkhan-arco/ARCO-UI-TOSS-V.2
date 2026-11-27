@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JOB_STATES, jobState, countStates, waitingSummary, blockedBy, stateInfo } from '../jobStates.js';
+import {
+  JOB_STATES,
+  jobState,
+  countStates,
+  waitingSummary,
+  blockedBy,
+  stateInfo,
+  isResolvable,
+  resolveNoteError,
+  RESOLVE_SUCCESS,
+  RESOLVE_FAILED,
+} from '../jobStates.js';
 
 test('every job state has a label, tone and glyph', () => {
   assert.deepEqual(
@@ -47,4 +58,21 @@ test('counts every state, zero when none', () => {
   assert.equal(c.succeeded, 2);
   assert.equal(c.unknown, 0);
   assert.equal(Object.keys(c).length, 8);
+});
+
+test('only an unknown job can be resolved', () => {
+  assert.equal(isResolvable({ state: 'unknown' }), true);
+  assert.equal(isResolvable({ status: 'Unknown' }), true);
+  assert.equal(isResolvable({ state: 'failed' }), false);
+  assert.equal(isResolvable({ state: 'succeeded' }), false);
+  assert.equal(isResolvable(null), false);
+});
+
+test('a resolution needs a note and sends the API outcome words', () => {
+  assert.notEqual(resolveNoteError(''), '');
+  assert.notEqual(resolveNoteError('   '), '');
+  assert.notEqual(resolveNoteError(undefined), '');
+  assert.equal(resolveNoteError('checked the output file on the server'), '');
+  assert.equal(RESOLVE_SUCCESS, 'SUCCESS');
+  assert.equal(RESOLVE_FAILED, 'FAILED');
 });
