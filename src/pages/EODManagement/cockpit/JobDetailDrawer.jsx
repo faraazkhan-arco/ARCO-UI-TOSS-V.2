@@ -149,7 +149,6 @@ export function JobDetailDrawer({
   const group = job?.group || job?.folder || 'EOD-CORE';
   const stateKey = jobState({ ...job, status });
   const isRunning = stateKey === 'running';
-  // S2-31: why the job is not running yet, and which jobs it still waits for (from the API)
   const reason = waitingReason(job);
   const blockers = blockedBy(job);
   const allJobsByName = new Map((allJobs || []).map((j) => [j.name, j]));

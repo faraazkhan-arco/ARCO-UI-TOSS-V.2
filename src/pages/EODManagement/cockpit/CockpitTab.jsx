@@ -653,7 +653,6 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         ended_at: rj?.ended_at || j.ended_at,
         exit_code: rj?.exit_code ?? j.exit_code,
         duration_seconds: rj?.duration_seconds ?? j.duration_seconds,
-        // S2-31: job state, why it waits, what blocks it and the latest attempt (run rows only)
         state: rj?.state ?? j.state ?? '',
         waiting_reason: rj?.waiting_reason ?? j.waiting_reason ?? '',
         blocked_by: rj?.blocked_by ?? j.blocked_by ?? [],

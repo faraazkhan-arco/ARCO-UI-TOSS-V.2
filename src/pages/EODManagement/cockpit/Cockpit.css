@@ -6578,8 +6578,6 @@
   min-width: 64px;
 }
 
-/* ── S2-31: the 8 POC job states (colour + glyph + word) and why a job waits ──
-   Fallbacks to the global tokens keep the badge right outside .cr-cockpit (full-screen flow portal). */
 .cr-job-state {
   display: inline-flex;
   align-items: center;

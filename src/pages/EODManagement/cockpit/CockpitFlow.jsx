@@ -127,7 +127,6 @@ export function CockpitFlow({
         exit_code: rj?.exit_code ?? dj.exit_code ?? null,
         duration_seconds: rj?.duration_seconds ?? dj.duration_seconds,
         attempts: rj?.attempts || dj.attempts || [],
-        // S2-31: state, why it waits and which jobs block it come only from the run (the definition has none)
         state: rj?.state || '',
         waiting_reason: rj?.waiting_reason || '',
         blocked_by: Array.isArray(rj?.blocked_by) ? rj.blocked_by : [],

@@ -235,7 +235,6 @@
 /* a preview does not run anything: the dependency lines stay still */
 .jsv-flow.is-static .jsv-edge.react-flow__edge-path, .jsv-flow.is-static .jsv-edge .react-flow__edge-path { animation: none; }
 
-/* S2-31: job state tones + why a job waits, on Flow nodes */
 .jsv-job.tone-waiting { border-left-color: var(--c-info); border-left-style: dashed; }
 .jsv-job.tone-unknown { border-left-color: var(--text-secondary); border-left-style: dashed; }
 .jsv-job.tone-muted { border-left-color: var(--border-secondary); opacity: 0.85; }
