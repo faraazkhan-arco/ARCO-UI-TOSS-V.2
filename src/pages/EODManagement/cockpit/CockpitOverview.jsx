@@ -20,6 +20,7 @@ import { CockpitIcon } from './IconSprite';
 import { trend, niceTicks, groupRows } from './rundashUtils';
 import { getGroupColor } from './cockpitData';
 import { formatClockTime, formatFullDateTime } from '../scheduler/schedulerModel';
+import { timingText } from './runWizardModel';
 
 export function formatJobTarget(target, nodeid) {
   if (!target) return nodeid || '—';
@@ -409,6 +410,12 @@ export function CockpitOverview({
                 <span className="cr-rs-key">Run</span>
                 <span className="cr-rs-val bold">{run.isReadyState ? `NEW BATCH - ${String(run.environment || 'DEV').toUpperCase()}` : `#${run.id}`}</span>
               </div>
+              {!run.isReadyState && (
+                <div className="cr-rs-row">
+                  <span className="cr-rs-key">Timing</span>
+                  <span className="cr-rs-val">{timingText(run)}</span>
+                </div>
+              )}
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Total Jobs</span>
                 <span className="cr-rs-val bold">{total}</span>

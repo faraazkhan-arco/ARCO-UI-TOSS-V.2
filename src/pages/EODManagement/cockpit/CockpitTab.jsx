@@ -1700,6 +1700,10 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
               ? currentRunId
               : activeRunningRun?.id || runs[0]?.id || null
           }
+          timingMode={run?.timing_mode}
+          nprStartAt={run?.npr_start_at}
+          canResolve={canExecute}
+          onResolved={() => Promise.all([runDetail.reload(true), runsList.reload(true)])}
           onClose={() => setIsDrawerOpen(false)}
           onJobAction={handleJobAction}
           onFocusScope={(jName, fName) => {

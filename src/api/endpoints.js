@@ -300,6 +300,8 @@ const endpoints = {
     run: (env, id) => `/eod-scheduler/${encodeURIComponent(env)}/runs/${encodeURIComponent(id)}/`,
     runLog: (env, id) => `/eod-scheduler/${encodeURIComponent(env)}/runs/${encodeURIComponent(id)}/log/`,
     runCancel: (env, id) => `/eod-scheduler/${encodeURIComponent(env)}/runs/${encodeURIComponent(id)}/cancel/`,
+    runJobResolve: (env, id, job) =>
+      `/eod-scheduler/${encodeURIComponent(env)}/runs/${encodeURIComponent(id)}/jobs/${encodeURIComponent(job)}/resolve/`,
     runPause: (env, id) => `/eod-scheduler/${encodeURIComponent(env)}/runs/${encodeURIComponent(id)}/pause/`,
     runResume: (env, id) => `/eod-scheduler/${encodeURIComponent(env)}/runs/${encodeURIComponent(id)}/resume/`,
     runNow: (env) => `/eod-scheduler/${encodeURIComponent(env)}/runs/run-now/`,

@@ -6709,6 +6709,60 @@
   font-family: var(--font-mono, monospace);
   font-size: 11px;
 }
+.cr-drawer-resolve-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cr-drawer-dur-chip .mono {
+  font-family: var(--font-mono, monospace);
+}
+
+.cr-resolve-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+}
+.cr-resolve-text,
+.cr-resolve-meta {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--cr-text, var(--text-primary));
+}
+.cr-resolve-meta {
+  color: var(--cr-text-muted, var(--text-secondary));
+}
+.cr-resolve-meta .mono {
+  font-family: var(--font-mono, monospace);
+}
+.cr-resolve-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cr-text, var(--text-primary));
+}
+.cr-resolve-note {
+  width: 100%;
+  min-height: 84px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--cr-border, var(--border-secondary));
+  background: var(--cr-surface, var(--surface-primary));
+  color: var(--cr-text, var(--text-primary));
+  font: inherit;
+  font-size: 12.5px;
+  resize: vertical;
+}
+.cr-resolve-note:focus {
+  outline: 2px solid var(--c-primary, #006633);
+  outline-offset: 1px;
+}
+.cr-resolve-error {
+  font-size: 12px;
+  color: var(--cr-st-failed, var(--c-danger, #b91c1c));
+}
 
 .cr-fchip.st-state-failed { color: var(--cr-st-failed); }
 .cr-fchip.st-state-unknown { color: var(--cr-st-hold); border-style: dashed; }

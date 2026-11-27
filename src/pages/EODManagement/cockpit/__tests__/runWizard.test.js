@@ -19,6 +19,8 @@ import {
   zoneText,
   timingBody,
   todayIn,
+  timingLabel,
+  timingText,
 } from '../runWizardModel.js';
 
 test('offset is read from the workflow "now"', () => {
@@ -153,4 +155,19 @@ test('preview rows, day offsets and planned window', () => {
   assert.equal(formatPlanned('2026-11-27T09:00:00+03:00'), '2026-11-27 09:00');
   assert.equal(formatPlanned(null), '—');
   assert.deepEqual(normalizePreview(null), { rows: [], warnings: [] });
+});
+
+test('timing mode label for the run header and drawer', () => {
+  assert.equal(timingLabel('ASAP'), 'ASAP');
+  assert.equal(timingLabel('relative'), 'Relative');
+  assert.equal(timingLabel(''), '');
+  assert.equal(timingLabel(null), '');
+  assert.equal(timingText({ timing_mode: 'ASAP' }), 'ASAP');
+  assert.equal(
+    timingText({ timing_mode: 'RELATIVE', npr_start_at: '2026-11-27T22:00:00+03:00' }),
+    'Relative · NPR start 2026-11-27 22:00',
+  );
+  assert.equal(timingText({ timing_mode: 'RELATIVE' }), 'Relative');
+  assert.equal(timingText({}), '—');
+  assert.equal(timingText(null), '—');
 });
