@@ -17,6 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import { CockpitIcon } from './IconSprite';
+import { JobStateBadge } from './JobStateBadge';
+import { overviewBucket, overviewCounts, overviewFilters, overviewJobs, runOnlyJobs } from './overviewModel';
 import { trend, niceTicks, groupRows } from './rundashUtils';
 import { getGroupColor } from './cockpitData';
 import { formatClockTime, formatFullDateTime } from '../scheduler/schedulerModel';
@@ -54,40 +56,13 @@ export function CockpitOverview({
   const [statusFilter, setStatusFilter] = useState('ALL');
 
   // Combine definition & run jobs (Always called at top level)
-  const allJobs = useMemo(() => {
-    if (run?.jobs && run.jobs.length > 0) return run.jobs;
-    if (definition?.jobs && definition.jobs.length > 0) return definition.jobs;
-    return [];
-  }, [run?.jobs, definition?.jobs]);
+  const allJobs = useMemo(() => overviewJobs(definition?.jobs, run?.jobs), [run?.jobs, definition?.jobs]);
 
-  const counts = useMemo(() => {
-    const jobs = allJobs;
-    let done = 0;
-    let failed = 0;
-    let running = 0;
-    let on_hold = 0;
-    let waiting = 0;
+  const counts = useMemo(() => overviewCounts(allJobs), [allJobs]);
+  const runCounts = useMemo(() => overviewCounts(runOnlyJobs(allJobs)), [allJobs]);
 
-    for (const j of jobs) {
-      const st = (j.status || '').toUpperCase();
-      if (['DONE', 'SUCCESS', 'FINISHED', 'OK'].includes(st)) done++;
-      else if (['FAILED', 'ERROR', 'NOTOK'].includes(st)) failed++;
-      else if (['RUNNING', 'ACTIVE'].includes(st)) running++;
-      else if (['ON HOLD', 'ON_HOLD', 'HOLD'].includes(st)) on_hold++;
-      else waiting++;
-    }
-    return {
-      total: jobs.length,
-      done,
-      failed,
-      running,
-      on_hold,
-      waiting,
-    };
-  }, [allJobs]);
-
-  const total = counts.total || (allJobs.length || 0);
-  const completed = counts.done || 0;
+  const total = runCounts.total;
+  const completed = runCounts.done;
   const isFinished = run?.status?.toLowerCase() === 'finished' || (total > 0 && completed === total);
   const pct = total ? (isFinished ? 100 : Math.min(99, Math.floor((completed / total) * 100))) : 0;
   const tr = trend(allJobs, run || {});
@@ -171,14 +146,7 @@ export function CockpitOverview({
   const filteredJobs = useMemo(() => {
     return allJobs.filter((j) => {
       // 1. Status Filter
-      if (statusFilter !== 'ALL') {
-        const st = (j.status || '').toUpperCase();
-        if (statusFilter === 'DONE' && !['DONE', 'SUCCESS', 'FINISHED', 'OK'].includes(st)) return false;
-        if (statusFilter === 'FAILED' && !['FAILED', 'ERROR', 'NOTOK'].includes(st)) return false;
-        if (statusFilter === 'RUNNING' && !['RUNNING', 'ACTIVE'].includes(st)) return false;
-        if (statusFilter === 'HOLD' && !['ON HOLD', 'ON_HOLD', 'HOLD'].includes(st)) return false;
-        if (statusFilter === 'WAITING' && !['WAITING', 'QUEUED', 'SUBMITTED', 'PENDING'].includes(st) && st !== '') return false;
-      }
+      if (statusFilter !== 'ALL' && overviewBucket(j) !== statusFilter) return false;
       // 2. Search Query Filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -489,14 +457,7 @@ export function CockpitOverview({
 
             {/* Status Filter Buttons */}
             <div className="cr-jobs-status-filters" role="tablist">
-              {[
-                { id: 'ALL', label: 'All', count: counts.total },
-                { id: 'DONE', label: 'Done', count: counts.done },
-                { id: 'FAILED', label: 'Failed', count: counts.failed },
-                { id: 'RUNNING', label: 'Running', count: counts.running },
-                { id: 'HOLD', label: 'On Hold', count: counts.on_hold },
-                { id: 'WAITING', label: 'Waiting', count: counts.waiting },
-              ].map((f) => (
+              {overviewFilters(counts).map((f) => (
                 <button
                   key={f.id}
                   type="button"
@@ -577,9 +538,7 @@ export function CockpitOverview({
                       <code>{j.command || '—'}</code>
                     </td>
                     <td className="cr-job-status-cell">
-                      <span className={`cr-job-status-pill status-${(j.status || 'waiting').toLowerCase().replace(/\s+/g, '-')}`}>
-                        {j.status || 'Waiting'}
-                      </span>
+                      <JobStateBadge job={j} />
                     </td>
                     <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
                       <button
