@@ -29,6 +29,9 @@ export function streamDataFromCockpit(jobs = [], graph = null) {
       outConditions: [],
       rawXml: '',
       status: j.status || '',
+      state: j.state || '',
+      waiting_reason: j.waiting_reason || '',
+      blocked_by: Array.isArray(j.blocked_by) ? j.blocked_by : [],
       durationSeconds: j.duration_seconds ?? null,
     });
   });

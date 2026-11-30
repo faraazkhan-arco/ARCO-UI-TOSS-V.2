@@ -314,3 +314,9 @@
 [data-theme='dark'] .jsv-finding-head strong { color: var(--text-primary); }
 [data-theme='dark'] .jsv-affected-jobs > span { color: var(--text-secondary); }
 [data-theme='dark'] .jsv-report-footer-note .is-blocked { color: #fca5a5; }
+.jsv-job.tone-waiting { border-left-color: var(--c-info); border-left-style: dashed; }
+.jsv-job.tone-unknown { border-left-color: var(--text-secondary); border-left-style: dashed; }
+.jsv-job.tone-muted { border-left-color: var(--border-secondary); opacity: 0.85; }
+.jsv-waiting { display: flex; align-items: flex-start; gap: 5px; margin-top: 6px; padding: 4px 6px; border-radius: 6px; background: var(--c-info-light); color: var(--text-primary); font-size: 10px; line-height: 1.35; }
+.jsv-waiting svg { flex-shrink: 0; margin-top: 1px; color: var(--c-info); }
+.jsv-waiting span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }

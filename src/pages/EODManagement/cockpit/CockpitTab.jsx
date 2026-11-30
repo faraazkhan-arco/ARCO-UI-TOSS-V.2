@@ -17,6 +17,7 @@ import { StartRunModal } from './StartRunModal';
 import { RunWorkflowsModal } from './RunWorkflowsModal';
 import { PlayJobModal } from './PlayJobModal';
 import { closure } from './layout';
+import { refusalMessage } from './preflightModel';
 import { WorkflowFilesModal } from '../scheduler/components/WorkflowFilesModal';
 import { DeleteDialog } from '../scheduler/components/DeleteDialog';
 import { JobFormModal } from '../scheduler/components/JobFormModal';
@@ -94,6 +95,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const [isRunPaused, setIsRunPaused] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState('');
   const [isStartRunOpen, setIsStartRunOpen] = useState(false);
+  const [startRunScope, setStartRunScope] = useState({ folders: undefined, label: '', name: 'EOD Batch Run' });
   const [isRunPickerOpen, setIsRunPickerOpen] = useState(false);
   const [playJob, setPlayJob] = useState(null); // the job waiting for confirmation: { name, folder }
   const [playingJob, setPlayingJob] = useState(''); // the job whose chain is being started (blocks a second click)
@@ -241,15 +243,9 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   }, [view?.folders, def.data?.jobs]);
 
   // Look across ALL environment runs for any actively running execution
-  const activeRunningRun = runs.find((r) => {
-    const isRun = ['RUNNING', 'PAUSED', 'QUEUED'].includes(String(r.status || '').toUpperCase());
-    if (!isRun) return false;
-    if (r.started_at || r.started) {
-      const ageMs = Date.now() - new Date(r.started_at || r.started).getTime();
-      if (ageMs > 30 * 60 * 1000) return false;
-    }
-    return true;
-  });
+  const activeRunningRun = runs.find((r) =>
+    ['RUNNING', 'PAUSED', 'QUEUED'].includes(String(r.status || '').toUpperCase()),
+  );
 
   // A run that started recently (within 60s), even if it already completed (e.g. short job finished in 2-3s)
   const freshRun = useMemo(() => findFreshRun(runs, Date.now()), [runs, tick]);
@@ -743,6 +739,10 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         ended_at: rj?.ended_at || j.ended_at,
         exit_code: rj?.exit_code ?? j.exit_code,
         duration_seconds: rj?.duration_seconds ?? j.duration_seconds,
+        state: rj?.state ?? j.state ?? '',
+        waiting_reason: rj?.waiting_reason ?? j.waiting_reason ?? '',
+        blocked_by: rj?.blocked_by ?? j.blocked_by ?? [],
+        attempt_id: rj?.attempt_id ?? j.attempt_id ?? '',
         predecessors: Array.from(predsMap.get(j.name) || []),
         successors: Array.from(succsMap.get(j.name) || []),
       };
@@ -963,6 +963,11 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     setImportReportState((prev) => (prev ? buildCurrentImportReport() : prev));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
+    const refusal = refusalMessage(allJobs);
+    if (refusal) {
+      toast.error(refusal, { duration: 9000 });
+      return false;
+    }
 
   const validateExecutionPreflight = (selectedFolders = null) => {
     const res = checkExecutionPreflight(view, selectedFolders);
@@ -975,7 +980,12 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
 
   // Ask the engine to start a run and follow it: the same path for "Run All Now", "Run Workflow" and the Play button of a job.
   // `okText` is the message shown when the engine accepted it (text, or a function of the engine's answer).
-  const submitRun = async (body, okText) => {
+  // `onError(message)` also gets the refusal (a 400 `message` or the engine's answer), e.g. for the Start Run wizard to show it inline.
+  const submitRun = async (body, okText, onError) => {
+    const fail = (message) => {
+      toast.error(message);
+      onError?.(message);
+    };
     setBusy(true);
     try {
       const { command_id: id } = await svc.runNow(env, body);
@@ -1008,21 +1018,20 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         return true;
       }
       if (answer && !['PENDING', 'CLAIMED'].includes(answer.status)) {
-        toast.error(answer.result?.message || `The engine answered ${answer.status}.`);
+        fail(answer.result?.message || `The engine answered ${answer.status}.`);
       } else {
-        toast.error(
-          'No engine answered within 30 seconds. Verify that an engine is serving this environment.',
-        );
+        fail('No engine answered within 30 seconds. Verify that an engine is serving this environment.');
       }
     } catch (err) {
-      toast.error(errorText(err));
+      fail(errorText(err));
     } finally {
       setBusy(false);
     }
     return false;
   };
 
-  const handleStartRun = (options = {}) => {
+  // Start a batch run. From the Start Run wizard it carries timing_mode, npr_start_at and business_date (NEXO S2-30).
+  const handleStartRun = (options = {}, onError) => {
     if (!validateExecutionPreflight(options.folders)) {
       return false;
     }
@@ -1033,9 +1042,25 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         ...(options.folders?.length ? { folders: options.folders } : {}),
         name: options.name || 'EOD Batch Run',
         schedule_name: options.name || 'EOD Batch Run',
+        ...(options.timing_mode ? { timing_mode: options.timing_mode } : {}),
+        ...(options.npr_start_at ? { npr_start_at: options.npr_start_at } : {}),
+        ...(options.business_date ? { business_date: options.business_date } : {}),
       },
       'The engine accepted and started the batch run.',
+      onError,
     );
+  };
+
+  // "Run All Now" / "Run Workflow" open the Start Run wizard for the current scope instead of starting at once.
+  const openStartRunWizard = () => {
+    const folders = scope.type === 'workflow' && scope.folder ? [scope.folder] : undefined;
+    if (!validateExecutionPreflight(folders)) return;
+    setStartRunScope(
+      folders
+        ? { folders, label: `Workflow: ${scope.folder}`, name: `Workflow: ${scope.folder}` }
+        : { folders: undefined, label: 'Whole XML (all workflows)', name: 'EOD Batch Run' },
+    );
+    setIsStartRunOpen(true);
   };
 
   // The run being viewed (a real one, not the staged workflow) is the one whose finished jobs Play may reuse; the engine checks it is from today.
@@ -1100,13 +1125,18 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const handleTogglePause = async () => {
     if (!currentRunId) return;
     const nextPaused = !isPaused;
-    setIsRunPaused(nextPaused);
     try {
       if (nextPaused) {
         await svc.pauseRun?.(env, currentRunId).catch(() => {});
         toast.success(`Run #${currentRunId} paused. Dispatch has been halted.`);
       } else {
         await svc.resumeRun?.(env, currentRunId).catch(() => {});
+        await svc.pauseRun(env, currentRunId);
+        setIsRunPaused(true);
+        toast.success(`Run #${currentRunId} paused. Dispatch has been halted.`);
+      } else {
+        await svc.resumeRun(env, currentRunId);
+        setIsRunPaused(false);
         toast.success(`Run #${currentRunId} resumed. Continuing batch execution.`);
       }
       await Promise.all([runDetail.reload(true), runsList.reload(true)]);
@@ -1116,6 +1146,11 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   };
 
   const handleJobAction = async (jobName, action, jobObj) => {
+    if (['skip', 'hold', 'release'].includes(String(action || '').toLowerCase())) {
+      toast.info('Skip, hold, and release actions are disabled in the POC.');
+      return;
+    }
+
     let targetRunId = currentRunId;
     if (!targetRunId || targetRunId === 'current_workflow') {
       const candidate = activeRunningRun || runs[0];
@@ -1123,13 +1158,21 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     }
 
     if (action === 'run' || action === 'rerun') {
-      if (!validateExecutionPreflight()) {
+      const allJobs = enrichedDefinition?.jobs || run?.jobs || [];
+      const jobMap = new Map(allJobs.map((j) => [j.name, j]));
+      const jobFolder =
+        jobObj?.folder ||
+        jobObj?.group ||
+        jobMap.get(jobName)?.folder ||
+        jobMap.get(jobName)?.group ||
+        (scope.type === 'workflow' ? scope.folder : '') ||
+        '';
+
+      if (!validateExecutionPreflight(jobFolder ? [jobFolder] : undefined)) {
         return;
       }
 
       // Check dependency predecessors
-      const allJobs = enrichedDefinition?.jobs || run?.jobs || [];
-      const jobMap = new Map(allJobs.map((j) => [j.name, j]));
       const predsSet = closure(jobName, jobMap, 'predecessors');
       const preds = Array.from(predsSet);
 
@@ -1146,6 +1189,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         try {
           for (const p of preds) {
             await svc.cockpitJobAction(env, targetRunId, p, 'rerun').catch(() => {});
+            await svc.cockpitJobAction(env, targetRunId, p, 'rerun');
           }
           await svc.cockpitJobAction(env, targetRunId, jobName, 'rerun');
           toast.success(
@@ -1158,8 +1202,17 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         return;
       }
 
-      // If no run is currently active, start execution for the batch
-      await handleStartRun();
+      // If no run is currently active, start a single-job run (never the whole XML)
+      await submitRun(
+        {
+          ...(jobFolder ? { folders: [jobFolder] } : {}),
+          job: jobName,
+          name: `Job: ${jobName}`,
+          allow_overlap: false,
+          ...(reuseRunId ? { reuse_run: reuseRunId } : {}),
+        },
+        `Started single-job run for ${jobName}.`,
+      );
       return;
     }
 
@@ -1454,21 +1507,13 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
               </>
             )} */}
 
-            {/* Unified contextual Run button: Run All Now (Whole XML), Run Workflow (Workflow Folder), or Run Job (Particular Job) */}
-            {/* Unified contextual Run button: Run All Now (Whole XML) or Run Workflow (Workflow Folder) */}
+            {/* Unified contextual Run button: Run All Now (Whole XML) or Run Workflow (Workflow Folder); both open the Start Run wizard */}
             <button
               type="button"
               className="cr-btn primary sm cr-btn-run-all"
               data-native-tooltip="true"
               disabled={busy || isRunningBatch || !canExecute || !view?.loaded}
-              onClick={() => {
-                setStartingRun(true);
-                const started =
-                  scope.type === 'workflow' && scope.folder
-                    ? handleStartRun({ folders: [scope.folder], name: `Workflow: ${scope.folder}` })
-                    : handleStartRun();
-                Promise.resolve(started).finally(() => setStartingRun(false));
-              }}
+              onClick={openStartRunWizard}
               title={
                 !canExecute
                   ? 'You do not have permission to execute runs'
@@ -1477,8 +1522,8 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
                     : !view?.loaded
                       ? 'Upload a workflow XML file first'
                       : scope.type === 'workflow' && scope.folder
-                        ? `Execute workflow "${scope.folder}" now`
-                        : 'Execute batch workflow now'
+                        ? `Choose the timing and run workflow "${scope.folder}"`
+                        : 'Choose the timing and run the whole XML'
               }
               style={{
                 display: 'inline-flex',
@@ -1610,7 +1655,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
               }}
               onPlayJob={requestPlay}
               onNavigateView={handleNavigateView}
-              onStartRun={() => handleStartRun()}
+              onStartRun={openStartRunWizard}
               onCancelRun={handleCancelRun}
               onJobAction={handleJobAction}
               onAddJob={() =>
@@ -1724,6 +1769,10 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
               ? currentRunId
               : activeRunningRun?.id || runs[0]?.id || null
           }
+          timingMode={run?.timing_mode}
+          nprStartAt={run?.npr_start_at}
+          canResolve={canExecute}
+          onResolved={() => Promise.all([runDetail.reload(true), runsList.reload(true)])}
           onClose={() => setIsDrawerOpen(false)}
           onJobAction={handleJobAction}
           canRun={canExecute}
@@ -1738,8 +1787,19 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
       <StartRunModal
         isOpen={isStartRunOpen}
         onClose={() => setIsStartRunOpen(false)}
-        onStart={handleStartRun}
-        currentEnv={env}
+        onStart={async (body, onError) => {
+          setStartingRun(true);
+          try {
+            return await handleStartRun(body, onError);
+          } finally {
+            setStartingRun(false);
+          }
+        }}
+        env={env}
+        folders={startRunScope.folders}
+        scopeLabel={startRunScope.label}
+        defaultName={startRunScope.name}
+        filename={view?.meta?.filename}
       />
 
       {/* ── Run Workflow: choose which workflows of the active XML to run ── */}
