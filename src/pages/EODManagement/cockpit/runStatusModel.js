@@ -11,7 +11,7 @@ export function runSummary({ counts, run, isReady }) {
   const done = counts.done || 0;
   const failed = counts.failed || 0;
   const running = counts.running || 0;
-  const skipped = counts.skipped || 0;
+  const skipped = (counts.skipped || 0) + (counts.cancelled || 0);
   // jobs that reached an end state: the ring counts these, so a run with a failed job still reaches 100%
   const processed = done + failed + skipped;
   const allProcessed = total > 0 && processed === total;

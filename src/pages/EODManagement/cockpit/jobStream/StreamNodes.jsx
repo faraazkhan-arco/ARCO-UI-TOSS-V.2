@@ -1,10 +1,9 @@
 import { memo } from 'react';
 import { BaseEdge, EdgeLabelRenderer, Handle, Position, getBezierPath } from '@xyflow/react';
-import { AlertTriangle, Clock, FolderTree, Layers, Loader2, Play, Repeat, Terminal } from 'lucide-react';
-import { normalizeJobState } from '../cockpitUtils';
 import { AlertTriangle, Clock, FolderTree, Hourglass, Layers, Loader2, Play, Repeat, Terminal } from 'lucide-react';
 import { JobStateBadge } from '../JobStateBadge';
 import { jobState, stateInfo, waitingSummary } from '../jobStates';
+import { normalizeJobState } from '../cockpitUtils';
 
 const priorityBadge = (p) =>
   p === '1' || p === 'AA' ? (
@@ -28,9 +27,6 @@ const seconds = (n) => {
 /** A command / dummy job. */
 export const JobNode = memo(function JobNode({ data, selected, targetPosition, sourcePosition }) {
   const { job, dim, onPlay, playBusy, playTitle } = data;
-  const normalized = job.status ? normalizeJobState(job) : null;
-  const tone = normalized ? normalized.tone : null;
-  const statusText = normalized ? normalized.label : job.status;
   const stateKey = job.status || job.state ? jobState(job) : null;
   const tone = stateKey ? stateInfo(stateKey).tone : job.status ? statusTone(job.status) : null;
   const waitLine = stateKey === 'waiting' || stateKey === 'planned' ? waitingSummary(job) : '';
@@ -56,10 +52,6 @@ export const JobNode = memo(function JobNode({ data, selected, targetPosition, s
           <span>{job.tasktype}</span>
         </div>
         <div className="jsv-card-badges">
-          {job.status ? (
-            <span className={`jsv-status jsv-status-${tone}`} title={statusText}>
-              {statusText}
-            </span>
           {stateKey ? (
             <JobStateBadge job={job} size="xs" />
           ) : job.status ? (

@@ -15,7 +15,6 @@
     "test:free-layout": "node --test src/components/home/RichEditor/__tests__/",
     "test:capacity": "node --test src/pages/CapacityPlanning/__tests__/",
     "test:scheduler": "node --test src/pages/EODManagement/scheduler/__tests__/schedulerModel.test.js src/pages/EODManagement/scheduler/__tests__/scheduleSpec.test.js src/pages/EODManagement/scheduler/__tests__/nextRunDate.test.js",
-    "test:cockpit": "node --test src/pages/EODManagement/cockpit/__tests__/cockpit.test.js",
     "test:cockpit-components": "node --test src/pages/EODManagement/cockpit/__tests__/cockpitComponents.test.js",
     "test:cockpit": "node --test src/pages/EODManagement/cockpit/__tests__/cockpit.test.js src/pages/EODManagement/cockpit/__tests__/runWizard.test.js src/pages/EODManagement/cockpit/__tests__/jobStates.test.js src/pages/EODManagement/cockpit/__tests__/overviewModel.test.js",
     "test:job-stream": "node --test src/pages/EODManagement/cockpit/__tests__/controlmStream.test.js",

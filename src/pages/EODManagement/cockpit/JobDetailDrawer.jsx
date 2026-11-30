@@ -152,7 +152,7 @@ export function JobDetailDrawer({
     return Array.from(predSet).map((pName) => {
       const pJob = jobsMap.get(pName);
       const pStatus = pJob?.status || 'Waiting';
-      const isComplete = jobBucket(pStatus) === 'done';
+      const isComplete = jobState(pJob || { status: pStatus }) === 'succeeded';
       return {
         name: pName,
         status: pStatus,
@@ -172,7 +172,6 @@ export function JobDetailDrawer({
 
   const status = job?.status || 'Waiting';
   const group = job?.group || job?.folder || 'EOD-CORE';
-  const isRunning = jobBucket(status) === 'running';
   const stateKey = jobState({ ...job, status });
   const isRunning = stateKey === 'running';
   const reason = waitingReason(job);
@@ -321,9 +320,6 @@ export function JobDetailDrawer({
 
           <div className="cr-drawer-meta-strip">
             <div className="cr-dms-left">
-              <span className={`cr-status-badge ${badgeClass(status)}`}>
-                {normalizeJobState(status).label}
-              </span>
               <JobStateBadge job={{ ...job, status }} />
               <span className="cr-drawer-group-chip" style={{ borderLeftColor: getGroupColor(group) }}>
                 {group}
@@ -625,9 +621,6 @@ export function JobDetailDrawer({
                     <td className="cr-pred-job-name">{p.name}</td>
                     <td>{p.group}</td>
                     <td>
-                      <span className={`cr-status-badge ${badgeClass(p.status)}`}>
-                        {normalizeJobState(p.status).label}
-                      </span>
                       <JobStateBadge job={p.job || { status: p.status }} />
                     </td>
                     <td>

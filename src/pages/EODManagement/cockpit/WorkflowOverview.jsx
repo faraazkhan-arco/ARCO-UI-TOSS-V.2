@@ -18,8 +18,6 @@ import {
   X,
 } from 'lucide-react';
 import { CockpitIcon } from './IconSprite';
-import { JobStateBadge } from './JobStateBadge';
-import { overviewBucket, overviewCounts, overviewFilters, overviewJobs, runOnlyJobs } from './overviewModel';
 import { trend, niceTicks } from './rundashUtils';
 import { formatClockTime, formatDuration, secondsBetween } from '../scheduler/schedulerModel';
 
@@ -28,10 +26,10 @@ import { StatusDistribution } from './StatusDistribution';
 import { TrendTip } from './TrendTip';
 import { RunRing } from './RunRing';
 import { runSummary } from './runStatusModel';
-import { jobBucket, normalizeJobState } from './cockpitUtils';
-import { formatClockTime } from '../scheduler/schedulerModel';
+import { jobBucket } from './cockpitUtils';
+import { JobStateBadge } from './JobStateBadge';
+import { overviewBucket, overviewCounts, overviewFilters, overviewJobs, runOnlyJobs } from './overviewModel';
 import { timingText } from './runWizardModel';
-
 export function formatJobTarget(target, nodeid) {
   if (!target) return nodeid || '—';
   if (typeof target === 'string') return target;
@@ -108,77 +106,24 @@ export function WorkflowOverview({
     const definitionList = Array.from(defMap.values());
     if (run?.jobs && run.jobs.length > 0) {
       const filtered = run.jobs.filter(matchesFolder);
-      const targetList =
-        filtered.length > 0 ? filtered : run.jobs.every(matchesFolder) ? run.jobs : [];
-      if (targetList.length > 0) {
-        return targetList.map((rj) => {
-          const dj = defMap.get(rj.name) || {};
-          return {
-            ...dj,
-            ...rj,
-            target: rj.target || dj.target,
-            command: rj.command || dj.command,
-            schedule: rj.schedule || dj.schedule,
-            nodeid: rj.nodeid || dj.nodeid,
-            sub_application: rj.sub_application || dj.sub_application,
-            sub_app: rj.sub_app || dj.sub_app,
-            predecessors: rj.predecessors?.length ? rj.predecessors : dj.predecessors || [],
-          };
-        });
-      }
-      const targetList = filtered.length > 0 ? filtered : (run.jobs.every(matchesFolder) ? run.jobs : []);
+      const targetList = filtered.length > 0 ? filtered : run.jobs.every(matchesFolder) ? run.jobs : [];
       if (targetList.length > 0) return overviewJobs(definitionList, targetList);
     }
 
     return definitionList;
   }, [run?.jobs, definition?.jobs, folders, folderName]);
 
-  // Counts specific to this workflow
-  const counts = useMemo(() => {
-    let done = 0;
-    let failed = 0;
-    let running = 0;
-    let on_hold = 0;
-    let waiting = 0;
-    let skipped = 0;
-
-    for (const j of allJobs) {
-      const b = jobBucket(j);
-      if (b === 'done') done++;
-      else if (b === 'failed') failed++;
-      else if (b === 'running') running++;
-      else if (b === 'hold') on_hold++;
-      else if (b === 'skipped') skipped++;
-      else waiting++;
-    }
-    return {
-      total: allJobs.length,
-      done,
-      failed,
-      running,
-      on_hold,
-      waiting,
-      skipped,
-    };
-  }, [allJobs]);
-
-  const total = counts.total;
+  // Counts: all jobs of this workflow, and only the jobs the run itself has (the ring counts those)
   const counts = useMemo(() => overviewCounts(allJobs), [allJobs]);
   const runCounts = useMemo(() => overviewCounts(runOnlyJobs(allJobs)), [allJobs]);
 
   const total = runCounts.total;
-  const completed = runCounts.done;
-  const isFinished =
-    run?.status?.toLowerCase() === 'finished' ||
-    run?.status?.toLowerCase() === 'done' ||
-    (total > 0 && completed === total);
-  const pct = total ? (isFinished ? 100 : Math.min(99, Math.floor((completed / total) * 100))) : 0;
 
   // Real trend calculations for this workflow
   const isReady =
     !run || run.isReadyState || (!run.started_at && !allJobs.some((j) => j.started_at));
 
-  const summary = runSummary({ counts, run, isReady });
+  const summary = runSummary({ counts: runCounts, run, isReady });
 
   // the run id without the workflow name in front of it (it is the same for every run of this workflow)
   const runIdText = (() => {
@@ -385,12 +330,6 @@ export function WorkflowOverview({
   const filteredJobs = useMemo(() => {
     return allJobs.filter((j) => {
       // 1. Status Filter
-      if (statusFilter !== 'ALL') {
-        const want = { DONE: 'done', FAILED: 'failed', RUNNING: 'running', HOLD: 'hold', WAITING: 'waiting', SKIPPED: 'skipped' }[
-          statusFilter
-        ];
-        if (want && jobBucket(j) !== want) return false;
-      }
       if (statusFilter !== 'ALL' && overviewBucket(j) !== statusFilter) return false;
       // 2. Search Query Filter
       if (searchQuery.trim()) {
@@ -677,7 +616,7 @@ export function WorkflowOverview({
               <span>{summary.outcome.text}</span>
             </div>
           ) : null} */}
-          <StatusDistribution counts={counts} />
+          <StatusDistribution counts={runCounts} />
         </section>
 
         {/* Panel 3: Workflow Execution Breakdown (Replacing Application Status with Meaningful Workflow Data) */}
@@ -785,17 +724,6 @@ export function WorkflowOverview({
 
             {/* Status Filter Buttons */}
             <div className="cr-jobs-status-filters" role="tablist">
-              {[
-                { id: 'ALL', label: 'All', count: counts.total },
-                { id: 'DONE', label: 'Done', count: counts.done },
-                { id: 'FAILED', label: 'Failed', count: counts.failed },
-                { id: 'RUNNING', label: 'Running', count: counts.running },
-                { id: 'HOLD', label: 'On Hold', count: counts.on_hold },
-                { id: 'WAITING', label: 'Waiting', count: counts.waiting },
-                ...(counts.skipped > 0
-                  ? [{ id: 'SKIPPED', label: 'Skipped', count: counts.skipped }]
-                  : []),
-              ].map((f) => (
               {overviewFilters(counts).map((f) => (
                 <button
                   key={f.id}
@@ -879,86 +807,11 @@ export function WorkflowOverview({
                         className="cr-job-cmd-cell"
                         title={j.command || undefined}
                         data-tip-title="Command"
-        <div className="cr-jobs-table-wrap" ref={jobsRange.ref}>
-          <table className="cr-jobs-table">
-            <thead>
-              <tr>
-                <th>Job</th>
-                <th>Schedule</th>
-                <th>Waits</th>
-                <th>Target</th>
-                <th>Command</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredJobs.length > 0 ? (
-                filteredJobs.map((j) => (
-                  <tr
-                    key={j.name}
-                    className="cr-job-row"
-                    onClick={() => onSelectJob(j.name)}
-                    title={`Click to view job details for ${j.name}`}
-                  >
-                    <td className="cr-job-name-cell">
-                      <strong>{j.name}</strong>
-                    </td>
-                    <td className="cr-job-sched-cell">
-                      {j.schedule || 'No planned time, days ALL'}
-                    </td>
-                    <td className="cr-job-waits-cell">
-                      {j.waits_for?.length ?? j.predecessors?.length ?? (j.waits ?? 0)}
-                    </td>
-                    <td className="cr-job-target-cell">
-                      <span className="cr-target-pill">
-                        {formatJobTarget(j.target, j.nodeid)}
-                      </span>
-                    </td>
-                    <td className="cr-job-cmd-cell" title={j.command}>
-                      <code>{j.command || '—'}</code>
-                    </td>
-                    <td className="cr-job-status-cell">
-                      <JobStateBadge job={j} />
-                    </td>
-                    <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn"
-                        aria-label={`Run ${j.name}`}
-                        title={`Run ${j.name}`}
-                        onClick={() =>
-                          onPlayJob
-                            ? onPlayJob(j.name)
-                            : onJobAction?.(j.name, 'run', j)
-                        }
-                      >
-                        <Play size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn edit"
-                        aria-label={`Edit ${j.name}`}
-                        title={`Edit ${j.name}`}
-                        onClick={() => onEditJob?.(j)}
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn danger"
-                        aria-label={`Delete ${j.name}`}
-                        title={`Delete ${j.name}`}
-                        onClick={() => onDeleteJob?.(j)}
                       >
                         <code>{j.command || '—'}</code>
                       </td>
                       <td className="cr-job-status-cell">
-                        <span
-                          className={`cr-job-status-pill bucket-${jobBucket(j)} state-${normalizeJobState(j).state}`}
-                        >
-                          {normalizeJobState(j).label}
-                        </span>
+                        <JobStateBadge job={j} />
                       </td>
                       <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
                         <button

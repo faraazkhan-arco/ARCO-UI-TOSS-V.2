@@ -25,7 +25,6 @@ import {
 } from '../scheduler/schedulerModel';
 import './CockpitFlowGraph.css';
 
-import { jobBucket } from './cockpitUtils';
 // Icon and colour group of each summary card, by its label; unknown labels fall back to Layers
 const STAT_ICONS = {
   Workflows: { Icon: FolderTree, kind: 'workflows' },

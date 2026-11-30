@@ -1,3 +1,4 @@
+import { refusalMessage } from './preflightModel.js';
 /**
  * Pure helpers extracted from CockpitTab for run selection and execution preflight.
  * Kept React-free so component and unit tests can exercise the exact production logic.
@@ -129,6 +130,11 @@ export function checkExecutionPreflight(view, selectedFolders = null) {
       duration: 7000,
       message: `Cannot execute workflow: Target server for Node ID "${singleJob.nodeid || singleJob.name}" is not reachable (${singleJob.target?.code || 'UNREACHABLE'}). Please verify host, port, and credentials in Environment Settings.`,
     };
+  }
+
+  const refusal = refusalMessage(allJobs);
+  if (refusal) {
+    return { ok: false, duration: 9000, message: refusal };
   }
 
   if (view?.errors?.length > 0) {

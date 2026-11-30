@@ -963,11 +963,6 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     setImportReportState((prev) => (prev ? buildCurrentImportReport() : prev));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
-    const refusal = refusalMessage(allJobs);
-    if (refusal) {
-      toast.error(refusal, { duration: 9000 });
-      return false;
-    }
 
   const validateExecutionPreflight = (selectedFolders = null) => {
     const res = checkExecutionPreflight(view, selectedFolders);
@@ -1127,10 +1122,6 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     const nextPaused = !isPaused;
     try {
       if (nextPaused) {
-        await svc.pauseRun?.(env, currentRunId).catch(() => {});
-        toast.success(`Run #${currentRunId} paused. Dispatch has been halted.`);
-      } else {
-        await svc.resumeRun?.(env, currentRunId).catch(() => {});
         await svc.pauseRun(env, currentRunId);
         setIsRunPaused(true);
         toast.success(`Run #${currentRunId} paused. Dispatch has been halted.`);
@@ -1188,7 +1179,6 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
       if (isRunningBatch && targetRunId) {
         try {
           for (const p of preds) {
-            await svc.cockpitJobAction(env, targetRunId, p, 'rerun').catch(() => {});
             await svc.cockpitJobAction(env, targetRunId, p, 'rerun');
           }
           await svc.cockpitJobAction(env, targetRunId, jobName, 'rerun');
@@ -1343,17 +1333,15 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
               />
             </div>
           )}
-          {files.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              leadingIcon={FileText}
-              className="cr-files-btn"
-              onClick={() => setFilesOpen(true)}
-            >
-              Files ({files.length})
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            leadingIcon={FileText}
+            className="cr-files-btn"
+            onClick={() => setFilesOpen(true)}
+          >
+            Files ({files.length})
+          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -1412,6 +1400,9 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
           approved={Boolean(view?.approved)}
           unmapped={setupUnmapped}
           hasTargets={setupTargets.length > 0}
+          canUpload={canUpload}
+          uploading={busy}
+          onUpload={() => fileInputRef.current?.click()}
           onReview={openCurrentImportReport}
           onConnect={() => onNavigateSection?.('targets')}
         />

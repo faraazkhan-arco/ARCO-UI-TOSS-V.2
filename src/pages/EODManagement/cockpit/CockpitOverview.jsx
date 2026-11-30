@@ -18,8 +18,6 @@ import {
   X,
 } from 'lucide-react';
 import { CockpitIcon } from './IconSprite';
-import { JobStateBadge } from './JobStateBadge';
-import { overviewBucket, overviewCounts, overviewFilters, overviewJobs, runOnlyJobs } from './overviewModel';
 import { trend, niceTicks, groupRows } from './rundashUtils';
 import { getGroupColor } from './cockpitData';
 import {
@@ -34,10 +32,9 @@ import { StatusDistribution } from './StatusDistribution';
 import { TrendTip } from './TrendTip';
 import { RunRing } from './RunRing';
 import { runSummary } from './runStatusModel';
-import { jobBucket, normalizeJobState } from './cockpitUtils';
-import { formatClockTime, formatFullDateTime } from '../scheduler/schedulerModel';
+import { JobStateBadge } from './JobStateBadge';
+import { overviewBucket, overviewCounts, overviewFilters, overviewJobs, runOnlyJobs } from './overviewModel';
 import { timingText } from './runWizardModel';
-
 export function formatJobTarget(target, nodeid) {
   if (!target) return nodeid || '—';
   if (typeof target === 'string') return target;
@@ -77,75 +74,14 @@ export function CockpitOverview({
   };
 
   // Combine definition & run jobs (Always called at top level)
-  const allJobs = useMemo(() => {
-    if (run?.jobs && run.jobs.length > 0) {
-      // the jobs of a run carry the status; the command, target server, NODEID and schedule come from the workflow definition
-      // (the run answer does not always repeat them), the same way the Workflow overview joins them
-      const defMap = new Map();
-      for (const dj of definition?.jobs || []) defMap.set(dj.name, dj);
-      for (const f of folders || []) {
-        for (const fj of f.jobs || []) defMap.set(fj.name, { ...(defMap.get(fj.name) || {}), ...fj });
-      }
-      return run.jobs.map((rj) => {
-        const dj = defMap.get(rj.name);
-        if (!dj) return rj;
-        return {
-          ...dj,
-          ...rj,
-          target: rj.target || dj.target,
-          command: rj.command || dj.command,
-          schedule: rj.schedule || dj.schedule,
-          nodeid: rj.nodeid || dj.nodeid,
-          sub_application: rj.sub_application || dj.sub_application,
-          sub_app: rj.sub_app || dj.sub_app,
-          predecessors: rj.predecessors?.length ? rj.predecessors : dj.predecessors || [],
-        };
-      });
-    }
-    if (definition?.jobs && definition.jobs.length > 0) return definition.jobs;
-    return [];
-  }, [run?.jobs, definition?.jobs, folders]);
-
-  const counts = useMemo(() => {
-    const jobs = allJobs;
-    let done = 0;
-    let failed = 0;
-    let running = 0;
-    let on_hold = 0;
-    let waiting = 0;
-    let skipped = 0;
-
-    for (const j of jobs) {
-      const b = jobBucket(j);
-      if (b === 'done') done++;
-      else if (b === 'failed') failed++;
-      else if (b === 'running') running++;
-      else if (b === 'hold') on_hold++;
-      else if (b === 'skipped') skipped++;
-      else waiting++;
-    }
-    return {
-      total: jobs.length,
-      done,
-      failed,
-      running,
-      on_hold,
-      waiting,
-      skipped,
-    };
-  }, [allJobs]);
-
-  const total = counts.total || allJobs.length || 0;
-  const summary = runSummary({ counts, run, isReady: Boolean(run?.isReadyState) });
   const allJobs = useMemo(() => overviewJobs(definition?.jobs, run?.jobs), [run?.jobs, definition?.jobs]);
 
   const counts = useMemo(() => overviewCounts(allJobs), [allJobs]);
+  // the ring and the status bar count only the jobs the run itself has
   const runCounts = useMemo(() => overviewCounts(runOnlyJobs(allJobs)), [allJobs]);
 
   const total = runCounts.total;
-  const completed = runCounts.done;
-  const isFinished = run?.status?.toLowerCase() === 'finished' || (total > 0 && completed === total);
-  const pct = total ? (isFinished ? 100 : Math.min(99, Math.floor((completed / total) * 100))) : 0;
+  const summary = runSummary({ counts: runCounts, run, isReady: Boolean(run?.isReadyState) });
   const tr = trend(allJobs, run || {});
 
   // SVG Trend Bar Chart Calculations
@@ -227,12 +163,6 @@ export function CockpitOverview({
   const filteredJobs = useMemo(() => {
     return allJobs.filter((j) => {
       // 1. Status Filter
-      if (statusFilter !== 'ALL') {
-        const want = { DONE: 'done', FAILED: 'failed', RUNNING: 'running', HOLD: 'hold', WAITING: 'waiting', SKIPPED: 'skipped' }[
-          statusFilter
-        ];
-        if (want && jobBucket(j) !== want) return false;
-      }
       if (statusFilter !== 'ALL' && overviewBucket(j) !== statusFilter) return false;
       // 2. Search Query Filter
       if (searchQuery.trim()) {
@@ -544,7 +474,7 @@ export function CockpitOverview({
               <span>{summary.outcome.text}</span>
             </div>
           ) : null} */}
-          <StatusDistribution counts={counts} />
+          <StatusDistribution counts={runCounts} />
         </section>
 
         {/* Panel 3: Application Status */}
@@ -624,17 +554,6 @@ export function CockpitOverview({
 
             {/* Status Filter Buttons */}
             <div className="cr-jobs-status-filters" role="tablist">
-              {[
-                { id: 'ALL', label: 'All', count: counts.total },
-                { id: 'DONE', label: 'Done', count: counts.done },
-                { id: 'FAILED', label: 'Failed', count: counts.failed },
-                { id: 'RUNNING', label: 'Running', count: counts.running },
-                { id: 'HOLD', label: 'On Hold', count: counts.on_hold },
-                { id: 'WAITING', label: 'Waiting', count: counts.waiting },
-                ...(counts.skipped > 0
-                  ? [{ id: 'SKIPPED', label: 'Skipped', count: counts.skipped }]
-                  : []),
-              ].map((f) => (
               {overviewFilters(counts).map((f) => (
                 <button
                   key={f.id}
@@ -728,81 +647,11 @@ export function CockpitOverview({
                         className="cr-job-cmd-cell"
                         title={j.command || undefined}
                         data-tip-title="Command"
-        <div className="cr-jobs-table-wrap" ref={jobsRange.ref}>
-          <table className="cr-jobs-table">
-            <thead>
-              <tr>
-                <th>Job</th>
-                <th>Schedule</th>
-                <th>Waits</th>
-                <th>Target</th>
-                <th>Command</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredJobs.length > 0 ? (
-                filteredJobs.map((j) => (
-                  <tr
-                    key={j.name}
-                    className="cr-job-row"
-                    onClick={() => onSelectJob(j.name)}
-                  >
-                    <td className="cr-job-name-cell">
-                      <strong>{j.name}</strong>
-                    </td>
-                    <td className="cr-job-sched-cell">
-                      {j.schedule || 'No planned time, days ALL'}
-                    </td>
-                    <td className="cr-job-waits-cell">
-                      {j.waits_for?.length ?? j.predecessors?.length ?? (j.waits ?? 0)}
-                    </td>
-                    <td className="cr-job-target-cell">
-                      <span className="cr-target-pill">
-                        {formatJobTarget(j.target, j.nodeid)}
-                      </span>
-                    </td>
-                    <td className="cr-job-cmd-cell">
-                      <code>{j.command || '—'}</code>
-                    </td>
-                    <td className="cr-job-status-cell">
-                      <JobStateBadge job={j} />
-                    </td>
-                    <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn"
-                        aria-label={`Run ${j.name}`}
-                        title={`Run ${j.name}`}
-                        onClick={() => (onPlayJob ? onPlayJob(j.name) : onJobAction?.(j.name, 'run', j))}
-                      >
-                        <Play size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn edit"
-                        aria-label={`Edit ${j.name}`}
-                        title={`Edit ${j.name}`}
-                        onClick={() => onEditJob?.(j)}
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn danger"
-                        aria-label={`Delete ${j.name}`}
-                        title={`Delete ${j.name}`}
-                        onClick={() => onDeleteJob?.(j)}
                       >
                         <code>{j.command || '—'}</code>
                       </td>
                       <td className="cr-job-status-cell">
-                        <span
-                          className={`cr-job-status-pill bucket-${jobBucket(j)} state-${normalizeJobState(j).state}`}
-                        >
-                          {normalizeJobState(j).label}
-                        </span>
+                        <JobStateBadge job={j} />
                       </td>
                       <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
                         <button
