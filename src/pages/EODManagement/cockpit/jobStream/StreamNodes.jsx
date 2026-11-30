@@ -2,6 +2,9 @@ import { memo } from 'react';
 import { BaseEdge, EdgeLabelRenderer, Handle, Position, getBezierPath } from '@xyflow/react';
 import { AlertTriangle, Clock, FolderTree, Layers, Loader2, Play, Repeat, Terminal } from 'lucide-react';
 import { normalizeJobState } from '../cockpitUtils';
+import { AlertTriangle, Clock, FolderTree, Hourglass, Layers, Loader2, Play, Repeat, Terminal } from 'lucide-react';
+import { JobStateBadge } from '../JobStateBadge';
+import { jobState, stateInfo, waitingSummary } from '../jobStates';
 
 const priorityBadge = (p) =>
   p === '1' || p === 'AA' ? (
@@ -28,6 +31,9 @@ export const JobNode = memo(function JobNode({ data, selected, targetPosition, s
   const normalized = job.status ? normalizeJobState(job) : null;
   const tone = normalized ? normalized.tone : null;
   const statusText = normalized ? normalized.label : job.status;
+  const stateKey = job.status || job.state ? jobState(job) : null;
+  const tone = stateKey ? stateInfo(stateKey).tone : job.status ? statusTone(job.status) : null;
+  const waitLine = stateKey === 'waiting' || stateKey === 'planned' ? waitingSummary(job) : '';
   const duration = seconds(job.durationSeconds);
   return (
     <div
@@ -54,6 +60,10 @@ export const JobNode = memo(function JobNode({ data, selected, targetPosition, s
             <span className={`jsv-status jsv-status-${tone}`} title={statusText}>
               {statusText}
             </span>
+          {stateKey ? (
+            <JobStateBadge job={job} size="xs" />
+          ) : job.status ? (
+            <span className={`jsv-status jsv-status-${tone}`}>{job.status}</span>
           ) : null}
           {job.cyclic && (
             <span className="jsv-badge jsv-badge-info" title="Cyclic job">
@@ -76,6 +86,12 @@ export const JobNode = memo(function JobNode({ data, selected, targetPosition, s
         {job.cmd ? (
           <div className="jsv-cmd">
             $ {job.cmd}
+          </div>
+        ) : null}
+        {waitLine ? (
+          <div className="jsv-waiting" title={waitLine}>
+            <Hourglass size={10} aria-hidden="true" />
+            <span>{waitLine}</span>
           </div>
         ) : null}
       </div>

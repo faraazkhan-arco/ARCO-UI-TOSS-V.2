@@ -16,6 +16,8 @@ import { CockpitIcon } from './IconSprite';
 import { StreamFlow } from './jobStream/StreamFlow';
 import { buildJobStream } from './jobStream/controlmStream';
 import { streamDataFromCockpit } from './jobStream/cockpitAdapter';
+import { JobStateIcon } from './JobStateBadge';
+import { countStates, jobState, stateInfo } from './jobStates';
 import {
   graphFromJobs,
   groupMessages,
@@ -73,6 +75,8 @@ const jobKey = (name) =>
     .trim()
     .toUpperCase();
 
+const CHIP_STATES = ['failed', 'unknown', 'running', 'waiting', 'planned', 'cancelled', 'skipped', 'succeeded'];
+const ALWAYS_CHIPS = new Set(['waiting', 'succeeded']);
 
 /**
  * The Flow tab of the Control Run Cockpit. The graph is the SAME component as the Workflow tab (DependencyGraph), coloured by the status
@@ -146,6 +150,10 @@ export function CockpitFlow({
         exit_code: rj?.exit_code ?? dj.exit_code ?? null,
         duration_seconds: rj?.duration_seconds ?? dj.duration_seconds,
         attempts: rj?.attempts || dj.attempts || [],
+        state: rj?.state || '',
+        waiting_reason: rj?.waiting_reason || '',
+        blocked_by: Array.isArray(rj?.blocked_by) ? rj.blocked_by : [],
+        attempt_id: rj?.attempt_id || '',
       };
     });
 
@@ -281,16 +289,7 @@ export function CockpitFlow({
         String(j.command || '')
           .toLowerCase()
           .includes(q);
-      const matchesStatus =
-        !statusFilter ||
-        ({ Skipped: 'skipped', Done: 'done', 'On hold': 'hold', Running: 'running', Failed: 'failed', Waiting: 'waiting' }[
-          statusFilter
-        ]
-          ? jobBucket(j) ===
-            { Skipped: 'skipped', Done: 'done', 'On hold': 'hold', Running: 'running', Failed: 'failed', Waiting: 'waiting' }[
-              statusFilter
-            ]
-          : j.status === statusFilter);
+      const matchesStatus = !statusFilter || jobState(j) === statusFilter;
       if (!(matchesSearch && matchesStatus)) out.add(j.name);
     }
     return out;
@@ -307,24 +306,21 @@ export function CockpitFlow({
     return () => document.removeEventListener('keydown', onKey);
   }, [fullscreen]);
 
-  // Follow mode: the selected job, else running job, else failed, else hold, else done
   const focalJob = useMemo(() => {
     if (!jobs.length) return null;
+    const firstIn = (key) => jobs.find((j) => jobState(j) === key);
     return (
       (effectiveSelectedJob ? jobs.find((j) => j.name === effectiveSelectedJob) : null) ||
-      jobs.find((j) => jobBucket(j) === 'running') ||
-      jobs.find((j) => jobBucket(j) === 'failed') ||
-      jobs.find((j) => jobBucket(j) === 'hold') ||
-      jobs.find((j) => jobBucket(j) === 'done') ||
+      firstIn('running') ||
+      firstIn('failed') ||
+      firstIn('unknown') ||
+      firstIn('waiting') ||
+      firstIn('succeeded') ||
       jobs[0]
     );
   }, [jobs, effectiveSelectedJob]);
 
-  const doneCount = jobs.filter((j) => jobBucket(j) === 'done').length;
-  const holdCount = jobs.filter((j) => jobBucket(j) === 'hold').length;
-  const skippedCount = jobs.filter((j) => jobBucket(j) === 'skipped').length;
-  const runningCount = jobs.filter((j) => jobBucket(j) === 'running').length;
-  const failedCount = jobs.filter((j) => jobBucket(j) === 'failed').length;
+  const stateCounts = useMemo(() => countStates(jobs), [jobs]);
 
   if (!jobs.length && !allJobs.length) {
     return (
@@ -353,15 +349,23 @@ export function CockpitFlow({
     );
   }
 
-  const chip = (label, icon, value, cls) => (
-    <button
-      type="button"
-      className={`cr-fchip ${cls} ${statusFilter === label ? 'is-active' : ''}`}
-      onClick={() => setStatusFilter(statusFilter === label ? null : label)}
-    >
-      <CockpitIcon name={icon} className="xs" /> {label} <b>{value}</b>
-    </button>
-  );
+  const chip = (key) => {
+    const info = stateInfo(key);
+    const value = stateCounts[key] || 0;
+    if (!value && !ALWAYS_CHIPS.has(key)) return null;
+    return (
+      <button
+        key={key}
+        type="button"
+        className={`cr-fchip st-state-${key} ${statusFilter === key ? 'is-active' : ''}`}
+        onClick={() => setStatusFilter(statusFilter === key ? null : key)}
+        aria-pressed={statusFilter === key}
+        title={info.hint}
+      >
+        <JobStateIcon state={key} size={11} /> {info.label} <b>{value}</b>
+      </button>
+    );
+  };
 
   const flowProps = {
     graph: stream,
@@ -450,11 +454,7 @@ export function CockpitFlow({
         )}
 
         <div className="cr-flow-chips">
-          {failedCount > 0 && chip('Failed', 'i-failed', failedCount, 'st-failed')}
-          {runningCount > 0 && chip('Running', 'i-running', runningCount, 'st-running')}
-          {chip('On hold', 'i-hold', holdCount, 'st-hold')}
-          {chip('Skipped', 'i-skipped', skippedCount, 'st-skipped')}
-          {chip('Done', 'i-done', doneCount, 'st-done')}
+          {CHIP_STATES.map(chip)}
           <button
             type="button"
             className={`cr-fchip ${followActive ? 'is-active' : ''}`}

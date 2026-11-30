@@ -18,6 +18,8 @@ import {
   X,
 } from 'lucide-react';
 import { CockpitIcon } from './IconSprite';
+import { JobStateBadge } from './JobStateBadge';
+import { overviewBucket, overviewCounts, overviewFilters, overviewJobs, runOnlyJobs } from './overviewModel';
 import { trend, niceTicks, groupRows } from './rundashUtils';
 import { getGroupColor } from './cockpitData';
 import {
@@ -33,6 +35,9 @@ import { TrendTip } from './TrendTip';
 import { RunRing } from './RunRing';
 import { runSummary } from './runStatusModel';
 import { jobBucket, normalizeJobState } from './cockpitUtils';
+import { formatClockTime, formatFullDateTime } from '../scheduler/schedulerModel';
+import { timingText } from './runWizardModel';
+
 export function formatJobTarget(target, nodeid) {
   if (!target) return nodeid || '—';
   if (typeof target === 'string') return target;
@@ -132,6 +137,15 @@ export function CockpitOverview({
 
   const total = counts.total || allJobs.length || 0;
   const summary = runSummary({ counts, run, isReady: Boolean(run?.isReadyState) });
+  const allJobs = useMemo(() => overviewJobs(definition?.jobs, run?.jobs), [run?.jobs, definition?.jobs]);
+
+  const counts = useMemo(() => overviewCounts(allJobs), [allJobs]);
+  const runCounts = useMemo(() => overviewCounts(runOnlyJobs(allJobs)), [allJobs]);
+
+  const total = runCounts.total;
+  const completed = runCounts.done;
+  const isFinished = run?.status?.toLowerCase() === 'finished' || (total > 0 && completed === total);
+  const pct = total ? (isFinished ? 100 : Math.min(99, Math.floor((completed / total) * 100))) : 0;
   const tr = trend(allJobs, run || {});
 
   // SVG Trend Bar Chart Calculations
@@ -219,6 +233,7 @@ export function CockpitOverview({
         ];
         if (want && jobBucket(j) !== want) return false;
       }
+      if (statusFilter !== 'ALL' && overviewBucket(j) !== statusFilter) return false;
       // 2. Search Query Filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -492,6 +507,12 @@ export function CockpitOverview({
                     : `#${run.id}`}
                 </span>
               </div>
+              {!run.isReadyState && (
+                <div className="cr-rs-row">
+                  <span className="cr-rs-key">Timing</span>
+                  <span className="cr-rs-val">{timingText(run)}</span>
+                </div>
+              )}
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Total Jobs</span>
                 <span className="cr-rs-val bold">{total}</span>
@@ -614,6 +635,7 @@ export function CockpitOverview({
                   ? [{ id: 'SKIPPED', label: 'Skipped', count: counts.skipped }]
                   : []),
               ].map((f) => (
+              {overviewFilters(counts).map((f) => (
                 <button
                   key={f.id}
                   type="button"
@@ -706,6 +728,72 @@ export function CockpitOverview({
                         className="cr-job-cmd-cell"
                         title={j.command || undefined}
                         data-tip-title="Command"
+        <div className="cr-jobs-table-wrap" ref={jobsRange.ref}>
+          <table className="cr-jobs-table">
+            <thead>
+              <tr>
+                <th>Job</th>
+                <th>Schedule</th>
+                <th>Waits</th>
+                <th>Target</th>
+                <th>Command</th>
+                <th>Status</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredJobs.length > 0 ? (
+                filteredJobs.map((j) => (
+                  <tr
+                    key={j.name}
+                    className="cr-job-row"
+                    onClick={() => onSelectJob(j.name)}
+                  >
+                    <td className="cr-job-name-cell">
+                      <strong>{j.name}</strong>
+                    </td>
+                    <td className="cr-job-sched-cell">
+                      {j.schedule || 'No planned time, days ALL'}
+                    </td>
+                    <td className="cr-job-waits-cell">
+                      {j.waits_for?.length ?? j.predecessors?.length ?? (j.waits ?? 0)}
+                    </td>
+                    <td className="cr-job-target-cell">
+                      <span className="cr-target-pill">
+                        {formatJobTarget(j.target, j.nodeid)}
+                      </span>
+                    </td>
+                    <td className="cr-job-cmd-cell">
+                      <code>{j.command || '—'}</code>
+                    </td>
+                    <td className="cr-job-status-cell">
+                      <JobStateBadge job={j} />
+                    </td>
+                    <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="cr-action-icon-btn"
+                        aria-label={`Run ${j.name}`}
+                        title={`Run ${j.name}`}
+                        onClick={() => (onPlayJob ? onPlayJob(j.name) : onJobAction?.(j.name, 'run', j))}
+                      >
+                        <Play size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="cr-action-icon-btn edit"
+                        aria-label={`Edit ${j.name}`}
+                        title={`Edit ${j.name}`}
+                        onClick={() => onEditJob?.(j)}
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="cr-action-icon-btn danger"
+                        aria-label={`Delete ${j.name}`}
+                        title={`Delete ${j.name}`}
+                        onClick={() => onDeleteJob?.(j)}
                       >
                         <code>{j.command || '—'}</code>
                       </td>

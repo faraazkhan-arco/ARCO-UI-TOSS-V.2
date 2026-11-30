@@ -18,6 +18,8 @@ import {
   X,
 } from 'lucide-react';
 import { CockpitIcon } from './IconSprite';
+import { JobStateBadge } from './JobStateBadge';
+import { overviewBucket, overviewCounts, overviewFilters, overviewJobs, runOnlyJobs } from './overviewModel';
 import { trend, niceTicks } from './rundashUtils';
 import { formatClockTime, formatDuration, secondsBetween } from '../scheduler/schedulerModel';
 
@@ -27,6 +29,9 @@ import { TrendTip } from './TrendTip';
 import { RunRing } from './RunRing';
 import { runSummary } from './runStatusModel';
 import { jobBucket, normalizeJobState } from './cockpitUtils';
+import { formatClockTime } from '../scheduler/schedulerModel';
+import { timingText } from './runWizardModel';
+
 export function formatJobTarget(target, nodeid) {
   if (!target) return nodeid || '—';
   if (typeof target === 'string') return target;
@@ -100,7 +105,7 @@ export function WorkflowOverview({
       }
     }
 
-    // 1. From active or staged run (overlay onto definition so command/target are never lost)
+    const definitionList = Array.from(defMap.values());
     if (run?.jobs && run.jobs.length > 0) {
       const filtered = run.jobs.filter(matchesFolder);
       const targetList =
@@ -121,9 +126,11 @@ export function WorkflowOverview({
           };
         });
       }
+      const targetList = filtered.length > 0 ? filtered : (run.jobs.every(matchesFolder) ? run.jobs : []);
+      if (targetList.length > 0) return overviewJobs(definitionList, targetList);
     }
 
-    return Array.from(defMap.values());
+    return definitionList;
   }, [run?.jobs, definition?.jobs, folders, folderName]);
 
   // Counts specific to this workflow
@@ -156,6 +163,16 @@ export function WorkflowOverview({
   }, [allJobs]);
 
   const total = counts.total;
+  const counts = useMemo(() => overviewCounts(allJobs), [allJobs]);
+  const runCounts = useMemo(() => overviewCounts(runOnlyJobs(allJobs)), [allJobs]);
+
+  const total = runCounts.total;
+  const completed = runCounts.done;
+  const isFinished =
+    run?.status?.toLowerCase() === 'finished' ||
+    run?.status?.toLowerCase() === 'done' ||
+    (total > 0 && completed === total);
+  const pct = total ? (isFinished ? 100 : Math.min(99, Math.floor((completed / total) * 100))) : 0;
 
   // Real trend calculations for this workflow
   const isReady =
@@ -374,6 +391,7 @@ export function WorkflowOverview({
         ];
         if (want && jobBucket(j) !== want) return false;
       }
+      if (statusFilter !== 'ALL' && overviewBucket(j) !== statusFilter) return false;
       // 2. Search Query Filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -617,6 +635,12 @@ export function WorkflowOverview({
                   {isReady ? `NEW BATCH - ${folderName}` : `#${runIdText}`}
                 </span>
               </div>
+              {!isReady && (
+                <div className="cr-rs-row">
+                  <span className="cr-rs-key">Timing</span>
+                  <span className="cr-rs-val">{timingText(run)}</span>
+                </div>
+              )}
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Total Jobs</span>
                 <span className="cr-rs-val bold">{total}</span>
@@ -772,6 +796,7 @@ export function WorkflowOverview({
                   ? [{ id: 'SKIPPED', label: 'Skipped', count: counts.skipped }]
                   : []),
               ].map((f) => (
+              {overviewFilters(counts).map((f) => (
                 <button
                   key={f.id}
                   type="button"
@@ -854,6 +879,77 @@ export function WorkflowOverview({
                         className="cr-job-cmd-cell"
                         title={j.command || undefined}
                         data-tip-title="Command"
+        <div className="cr-jobs-table-wrap" ref={jobsRange.ref}>
+          <table className="cr-jobs-table">
+            <thead>
+              <tr>
+                <th>Job</th>
+                <th>Schedule</th>
+                <th>Waits</th>
+                <th>Target</th>
+                <th>Command</th>
+                <th>Status</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredJobs.length > 0 ? (
+                filteredJobs.map((j) => (
+                  <tr
+                    key={j.name}
+                    className="cr-job-row"
+                    onClick={() => onSelectJob(j.name)}
+                    title={`Click to view job details for ${j.name}`}
+                  >
+                    <td className="cr-job-name-cell">
+                      <strong>{j.name}</strong>
+                    </td>
+                    <td className="cr-job-sched-cell">
+                      {j.schedule || 'No planned time, days ALL'}
+                    </td>
+                    <td className="cr-job-waits-cell">
+                      {j.waits_for?.length ?? j.predecessors?.length ?? (j.waits ?? 0)}
+                    </td>
+                    <td className="cr-job-target-cell">
+                      <span className="cr-target-pill">
+                        {formatJobTarget(j.target, j.nodeid)}
+                      </span>
+                    </td>
+                    <td className="cr-job-cmd-cell" title={j.command}>
+                      <code>{j.command || '—'}</code>
+                    </td>
+                    <td className="cr-job-status-cell">
+                      <JobStateBadge job={j} />
+                    </td>
+                    <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="cr-action-icon-btn"
+                        aria-label={`Run ${j.name}`}
+                        title={`Run ${j.name}`}
+                        onClick={() =>
+                          onPlayJob
+                            ? onPlayJob(j.name)
+                            : onJobAction?.(j.name, 'run', j)
+                        }
+                      >
+                        <Play size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="cr-action-icon-btn edit"
+                        aria-label={`Edit ${j.name}`}
+                        title={`Edit ${j.name}`}
+                        onClick={() => onEditJob?.(j)}
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="cr-action-icon-btn danger"
+                        aria-label={`Delete ${j.name}`}
+                        title={`Delete ${j.name}`}
+                        onClick={() => onDeleteJob?.(j)}
                       >
                         <code>{j.command || '—'}</code>
                       </td>

@@ -74,6 +74,8 @@ export const eodSchedulerService = {
   approve: (env, digest) => send('post', E.approve(env), { digest }),
   setScheduler: (env, enabled) => send('post', E.scheduler(env), { enabled }),
   runNow: (env, body) => send('post', E.runNow(env), body),
+  // What run-now with this body would plan (timing_mode, npr_start_at, business_date, folders): { jobs, warnings }. Starts nothing.
+  previewRun: (env, body) => send('post', E.runPreview(env), body),
   recordExecution: (env, body) => send('post', E.recordExecution(env), body),
   getCommand: (env, id) => get(E.command(env, id)),
 
@@ -111,6 +113,8 @@ export const eodSchedulerService = {
   cancelRun: (env, id) => send('post', E.runCancel(env, id)),
   pauseRun: (env, id) => send('post', E.runPause(env, id)),
   resumeRun: (env, id) => send('post', E.runResume(env, id)),
+  resolveJob: (env, runId, job, outcome, note) =>
+    send('post', E.runJobResolve(env, runId, job), { outcome, note }),
 
   // SSH target servers, secrets and NODEID mappings
   listTargets: (env) => get(E.targets(env)),

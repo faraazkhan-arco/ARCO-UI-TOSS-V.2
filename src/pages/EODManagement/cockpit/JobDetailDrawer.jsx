@@ -6,7 +6,18 @@ import { targetLabel, formatFullDateTime } from '../scheduler/schedulerModel';
 import { AdminModal } from '@components/ui/AdminModal/AdminModal';
 import { Button } from '@components/ui/Button/Button';
 import { useToast } from '@hooks/useToast';
-import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, HelpCircle, Hourglass, XCircle } from 'lucide-react';
+import { JobStateBadge } from './JobStateBadge';
+import {
+  blockedBy,
+  isResolvable,
+  jobState,
+  resolveNoteError,
+  RESOLVE_FAILED,
+  RESOLVE_SUCCESS,
+  waitingReason,
+} from './jobStates';
+import { timingText } from './runWizardModel';
 
 import { jobBucket, normalizeJobState } from './cockpitUtils';
 // the class of a status badge: done, failed, running, on-hold, waiting or skipped
@@ -21,10 +32,14 @@ export function JobDetailDrawer({
   allJobs = [],
   env,
   runId,
+  timingMode,
+  nprStartAt,
+  canResolve = false,
   onClose,
   onJobAction,
   canRun = false,
   onFocusScope,
+  onResolved,
 }) {
   const toast = useToast();
   const [activeTab, setActiveTab] = useState('details'); // 'details' | 'log'
@@ -33,6 +48,10 @@ export function JobDetailDrawer({
   const [logError, setLogError] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [predModalOpen, setPredModalOpen] = useState(false);
+  const [resolveOutcome, setResolveOutcome] = useState(null);
+  const [resolveNote, setResolveNote] = useState('');
+  const [resolveError, setResolveError] = useState('');
+  const [resolveBusy, setResolveBusy] = useState(false);
 
   // Dynamic drag-to-resize logic (anchored to viewport right)
   const [drawerWidth, setDrawerWidth] = useState(() => {
@@ -154,11 +173,19 @@ export function JobDetailDrawer({
   const status = job?.status || 'Waiting';
   const group = job?.group || job?.folder || 'EOD-CORE';
   const isRunning = jobBucket(status) === 'running';
+  const stateKey = jobState({ ...job, status });
+  const isRunning = stateKey === 'running';
+  const reason = waitingReason(job);
+  const blockers = blockedBy(job);
+  const allJobsByName = new Map((allJobs || []).map((j) => [j.name, j]));
+  const showWaiting = (stateKey === 'waiting' || stateKey === 'planned') && (reason || blockers.length > 0);
+  const resolvable = isResolvable({ ...job, status });
+  const timing = timingText({ timing_mode: timingMode, npr_start_at: nprStartAt });
 
   const handleAction = async (action) => {
     setActionBusy(true);
     try {
-      await onJobAction?.(jobName, action);
+      await onJobAction?.(jobName, action, job);
     } finally {
       setActionBusy(false);
     }
@@ -181,12 +208,8 @@ export function JobDetailDrawer({
     setPredModalOpen(false);
     setActionBusy(true);
     try {
-      toast.info(`Executing ${incompletePreds.length} predecessor(s) before running ${jobName}...`);
-      for (const p of incompletePreds) {
-        await onJobAction?.(p.name, 'rerun');
-      }
-      await onJobAction?.(jobName, 'rerun');
-      toast.success(`Dispatched rerun for predecessors (${incompletePreds.map((p) => p.name).join(', ')}) followed by ${jobName}.`);
+      // One request: the engine runs the incomplete prerequisites itself, then this job. Separate per-predecessor runs would overlap.
+      await onJobAction?.(jobName, 'rerun', job);
     } catch (err) {
       toast.error(errorText(err));
     } finally {
@@ -194,9 +217,37 @@ export function JobDetailDrawer({
     }
   };
 
-  const handleForceRerun = async () => {
-    setPredModalOpen(false);
-    await handleAction('rerun');
+  const openResolve = (outcome) => {
+    setResolveOutcome(outcome);
+    setResolveNote('');
+    setResolveError('');
+  };
+
+  const closeResolve = () => {
+    if (resolveBusy) return;
+    setResolveOutcome(null);
+  };
+
+  const submitResolve = async () => {
+    const noteError = resolveNoteError(resolveNote);
+    if (noteError) {
+      setResolveError(noteError);
+      return;
+    }
+    setResolveBusy(true);
+    setResolveError('');
+    try {
+      await svc.resolveJob(env, runId, jobName, resolveOutcome, resolveNote.trim());
+      toast.success(
+        `${jobName} marked as ${resolveOutcome === RESOLVE_SUCCESS ? 'succeeded' : 'failed'} (Run #${runId}).`,
+      );
+      setResolveOutcome(null);
+      await onResolved?.();
+    } catch (err) {
+      setResolveError(errorText(err));
+    } finally {
+      setResolveBusy(false);
+    }
   };
 
   const reloadLog = async () => {
@@ -273,6 +324,7 @@ export function JobDetailDrawer({
               <span className={`cr-status-badge ${badgeClass(status)}`}>
                 {normalizeJobState(status).label}
               </span>
+              <JobStateBadge job={{ ...job, status }} />
               <span className="cr-drawer-group-chip" style={{ borderLeftColor: getGroupColor(group) }}>
                 {group}
               </span>
@@ -291,11 +343,18 @@ export function JobDetailDrawer({
                 <span>Rerun</span>
               </button>
             </div>
-            {job?.duration_seconds != null && (
+            {(job?.duration_seconds != null || job?.attempt_id) && (
               <div className="cr-dms-right">
-                <span className="cr-drawer-dur-chip">
-                  Duration: <b>{job.duration_seconds}s</b>
-                </span>
+                {job?.attempt_id && (
+                  <span className="cr-drawer-dur-chip" title="Attempt ID of the latest attempt">
+                    Attempt: <b className="mono">{job.attempt_id}</b>
+                  </span>
+                )}
+                {job?.duration_seconds != null && (
+                  <span className="cr-drawer-dur-chip">
+                    Duration: <b>{job.duration_seconds}s</b>
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -320,6 +379,70 @@ export function JobDetailDrawer({
           <div className="cr-drawer-body">
             {activeTab === 'details' ? (
               <div className="cr-drawer-section">
+                {showWaiting && (
+                  <section className="cr-drawer-waiting" aria-label="Why this job is waiting">
+                    <div className="cr-drawer-waiting-title">
+                      <Hourglass size={14} aria-hidden="true" />
+                      {stateKey === 'waiting' ? 'Why it is waiting' : 'Not started yet'}
+                    </div>
+                    {reason && <p className="cr-drawer-waiting-reason">{reason}</p>}
+                    {blockers.length > 0 && (
+                      <>
+                        <div className="cr-drawer-waiting-label">
+                          {blockers.length === 1
+                            ? 'Blocked by 1 job that has not succeeded yet:'
+                            : `Blocked by ${blockers.length} jobs that have not succeeded yet:`}
+                        </div>
+                        <ul className="cr-drawer-blockers">
+                          {blockers.map((b) => (
+                            <li key={b} className="cr-drawer-blocker">
+                              <span>{b}</span>
+                              {allJobsByName.has(b) && <JobStateBadge job={allJobsByName.get(b)} size="xs" />}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </section>
+                )}
+
+                {stateKey === 'unknown' && (
+                  <section className="cr-drawer-waiting is-unknown" aria-label="Outcome unknown">
+                    <div className="cr-drawer-waiting-title">
+                      <HelpCircle size={14} aria-hidden="true" />
+                      Outcome unknown — needs review
+                    </div>
+                    <p className="cr-drawer-waiting-reason">
+                      {job?.error_message ||
+                        'The last attempt ended but its result could not be confirmed. Jobs that need this one are held until a person checks the target server and resolves it.'}
+                    </p>
+                    {resolvable && canResolve && (
+                      <div className="cr-drawer-resolve-actions">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          leadingIcon={CheckCircle2}
+                          disabled={!runId}
+                          title={runId ? 'Record that this attempt succeeded' : 'No run selected'}
+                          onClick={() => openResolve(RESOLVE_SUCCESS)}
+                        >
+                          Mark Succeeded
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          leadingIcon={XCircle}
+                          disabled={!runId}
+                          title={runId ? 'Record that this attempt failed' : 'No run selected'}
+                          onClick={() => openResolve(RESOLVE_FAILED)}
+                        >
+                          Mark Failed
+                        </Button>
+                      </div>
+                    )}
+                  </section>
+                )}
+
                 <div className="cr-drawer-grid">
                   <div className="cr-drawer-prop-row is-full-width">
                     <span className="cr-dp-k">Command</span>
@@ -404,6 +527,16 @@ export function JobDetailDrawer({
                     <span className="cr-dp-k">Exit Code</span>
                     <span className="cr-dp-v mono">{job?.exit_code ?? '–'}</span>
                   </div>
+
+                  <div className="cr-drawer-prop-row">
+                    <span className="cr-dp-k">Attempt ID</span>
+                    <span className="cr-dp-v mono">{job?.attempt_id || '–'}</span>
+                  </div>
+
+                  <div className="cr-drawer-prop-row">
+                    <span className="cr-dp-k">Timing Mode</span>
+                    <span className="cr-dp-v">{timing}</span>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -452,20 +585,12 @@ export function JobDetailDrawer({
               Cancel
             </Button>
             <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleForceRerun}
-              title="Force run this job without waiting for predecessors"
-            >
-              Force Rerun Alone
-            </Button>
-            <Button
               variant="primary"
               size="sm"
               onClick={handleRerunChain}
               isLoading={actionBusy}
             >
-              Rerun Predecessors in Sequence First
+              Run with prerequisites
             </Button>
           </div>
         }
@@ -503,6 +628,7 @@ export function JobDetailDrawer({
                       <span className={`cr-status-badge ${badgeClass(p.status)}`}>
                         {normalizeJobState(p.status).label}
                       </span>
+                      <JobStateBadge job={p.job || { status: p.status }} />
                     </td>
                     <td>
                       {p.isComplete ? (
@@ -522,9 +648,67 @@ export function JobDetailDrawer({
           </div>
 
           <p className="cr-pred-help-text">
-            To ensure data integrity and workflow continuity, choose <strong>&quot;Rerun Predecessors in Sequence First&quot;</strong> to
-            automatically trigger the pending predecessors in order followed by {jobName}.
+            The engine runs the incomplete prerequisites in dependency order, then <strong>{jobName}</strong>.
+            Prerequisites that already succeeded in this run are not run again.
           </p>
+        </div>
+      </AdminModal>
+
+      <AdminModal
+        isOpen={Boolean(resolveOutcome)}
+        onClose={closeResolve}
+        title={`${resolveOutcome === RESOLVE_SUCCESS ? 'Mark Succeeded' : 'Mark Failed'}: ${jobName}`}
+        size="md"
+        footer={
+          <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', width: '100%' }}>
+            <Button variant="outline" size="sm" onClick={closeResolve} disabled={resolveBusy}>
+              Cancel
+            </Button>
+            <Button
+              variant={resolveOutcome === RESOLVE_SUCCESS ? 'primary' : 'danger'}
+              size="sm"
+              onClick={submitResolve}
+              isLoading={resolveBusy}
+            >
+              {resolveOutcome === RESOLVE_SUCCESS ? 'Mark Succeeded' : 'Mark Failed'}
+            </Button>
+          </div>
+        }
+      >
+        <div className="cr-resolve-body">
+          <p className="cr-resolve-text">
+            {resolveOutcome === RESOLVE_SUCCESS
+              ? 'Jobs held behind this one will be released and continue.'
+              : 'Jobs that need this one stay blocked, as after a failure.'}{' '}
+            This can only be done once.
+          </p>
+          {job?.attempt_id && (
+            <p className="cr-resolve-meta">
+              Attempt <span className="mono">{job.attempt_id}</span>
+              {runId ? ` · Run #${runId}` : ''}
+            </p>
+          )}
+          <label className="cr-resolve-label" htmlFor="cr-resolve-note">
+            What did you check on the target server?
+          </label>
+          <textarea
+            id="cr-resolve-note"
+            className="cr-resolve-note"
+            rows={4}
+            maxLength={1800}
+            value={resolveNote}
+            onChange={(e) => {
+              setResolveNote(e.target.value);
+              if (resolveError) setResolveError('');
+            }}
+            placeholder="e.g. Output file written and job log ends with exit 0"
+            disabled={resolveBusy}
+          />
+          {resolveError && (
+            <div className="cr-resolve-error" role="alert">
+              {resolveError}
+            </div>
+          )}
         </div>
       </AdminModal>
     </>
