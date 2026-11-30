@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Clock, RefreshCw } from 'lucide-react';
 import { eodSchedulerService as svc } from '@services/eodSchedulerService';
 
+import { jobBucket } from './cockpitUtils';
 export function JobDriftTimeline({ env, jobName }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -77,7 +78,7 @@ export function JobDriftTimeline({ env, jobName }) {
 
         <div className="cr-drift-list">
           {items.map((item, idx) => {
-            const isFail = ['FAILED', 'ERROR', 'NOTOK'].includes((item.status || '').toUpperCase());
+            const isFail = jobBucket(item.status) === 'failed';
             const dur = item.duration || 0;
             const barWidthPct = Math.max(4, Math.min(100, Math.round((dur / maxDur) * 80)));
             const startTimeStr = item.started ? new Date(item.started).toLocaleTimeString() : '—';

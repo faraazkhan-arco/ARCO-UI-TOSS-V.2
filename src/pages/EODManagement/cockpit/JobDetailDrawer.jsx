@@ -19,6 +19,13 @@ import {
 } from './jobStates';
 import { timingText } from './runWizardModel';
 
+import { jobBucket, normalizeJobState } from './cockpitUtils';
+// the class of a status badge: done, failed, running, on-hold, waiting or skipped
+const badgeClass = (status) => {
+  const b = jobBucket(status);
+  return b === 'hold' ? 'on-hold' : b;
+};
+
 export function JobDetailDrawer({
   jobName,
   job,
@@ -30,6 +37,7 @@ export function JobDetailDrawer({
   canResolve = false,
   onClose,
   onJobAction,
+  canRun = false,
   onFocusScope,
   onResolved,
 }) {
@@ -303,7 +311,6 @@ export function JobDetailDrawer({
                 type="button"
                 className="cr-drawer-close"
                 onClick={onClose}
-                title="Close drawer"
                 aria-label="Close drawer"
               >
                 <CockpitIcon name="i-x" className="sm" />
@@ -321,8 +328,12 @@ export function JobDetailDrawer({
                 type="button"
                 className="cr-drawer-rerun-btn"
                 onClick={handleRerunClick}
-                disabled={actionBusy}
-                title="Rerun this job (validates and checks all predecessors first)"
+                disabled={actionBusy || !canRun}
+                title={
+                  canRun
+                    ? 'Rerun this job (validates and checks all predecessors first)'
+                    : 'You do not have permission to rerun jobs'
+                }
               >
                 <CockpitIcon name="i-refresh" className="xs" />
                 <span>Rerun</span>

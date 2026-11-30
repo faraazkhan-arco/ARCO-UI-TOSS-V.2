@@ -1,16 +1,37 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { RefreshCw, Search, X } from 'lucide-react';
 import { RunDetailModal } from './RunDetailModal';
 import { formatFullDateTime } from '../scheduler/schedulerModel';
 import { useScrollRange, ScrollRangeFooter } from './ScrollRange';
+import { HistorySkeleton } from './HistorySkeleton';
+import { Button } from '@components/ui/Button/Button';
 
-export function CockpitHistory({ runs = [], onSelectRun, currentRunId, env, isLoading = false }) {
+const COLUMNS = ['RUN ID', 'SCHEDULE / JOB', 'ENVIRONMENT', 'STATUS', 'STARTED AT', 'ENDED AT', 'TOTAL JOBS', 'ACTIONS'];
+
+export function CockpitHistory({ runs = [], onSelectRun, currentRunId, env, isLoading = false, onRefresh }) {
   const list = (runs || []).filter((r) => {
     if (!r) return false;
     const rEnv = r.environment || r.partition;
     return !rEnv || String(rEnv).trim().toUpperCase() === String(env).trim().toUpperCase();
   });
   const [viewingRunId, setViewingRunId] = useState(null);
-  const range = useScrollRange(list.length, env);
+  const [query, setQuery] = useState('');
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase().replace(/^#/, '');
+    if (!q) return list;
+    return list.filter((r) =>
+      [
+        r.status,
+        r.name || (r.target_job ? `Target: ${r.target_job}` : 'EOD Batch Run'),
+        r.id || r.run_id,
+      ].some((v) =>
+        String(v ?? '')
+          .toLowerCase()
+          .includes(q),
+      ),
+    );
+  }, [list, query]);
+  const range = useScrollRange(filtered.length, `${env}|${query}`);
 
   return (
     <div className="cr-history-container">
@@ -22,6 +43,40 @@ export function CockpitHistory({ runs = [], onSelectRun, currentRunId, env, isLo
             <strong>{String(env).toUpperCase()}</strong>.
           </span>
         </div>
+        <div className="cr-history-header-actions">
+        <div className="cr-jobs-search-wrap eodsch-search-control">
+          <Search size={14} className="cr-search-icon" />
+          <input
+            type="text"
+            placeholder="Search status, workflow name or run id..."
+            aria-label="Search history"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="cr-jobs-search-input"
+          />
+          {query ? (
+            <button
+              type="button"
+              className="cr-jobs-search-clear"
+              aria-label="Clear history search"
+              onClick={() => setQuery('')}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+        {onRefresh ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            leadingIcon={RefreshCw}
+            className="cr-refresh-btn"
+            title="Refresh"
+            aria-label="Refresh history"
+            disabled={isLoading}
+            onClick={onRefresh}
+          />
+        ) : null}
         {currentRunId && currentRunId !== 'current_workflow' && (
           <button
             type="button"
@@ -32,18 +87,20 @@ export function CockpitHistory({ runs = [], onSelectRun, currentRunId, env, isLo
             ★ Switch to Current Uploaded Workflow
           </button>
         )}
+        </div>
       </div>
 
       <div className="cr-history-table-card">
         {isLoading ? (
-          <div className="cr-history-empty" style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--cr-text-muted)' }}>
-            <span className="cr-spinner" style={{ width: '28px', height: '28px', marginBottom: '12px' }} />
-            <p style={{ margin: '8px 0 0', fontWeight: 500 }}>Loading run history...</p>
-          </div>
+          <HistorySkeleton columns={COLUMNS} />
         ) : list.length === 0 ? (
           <div className="cr-history-empty" style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--cr-text-muted)' }}>
             <p>No runs recorded yet for this environment.</p>
             <span style={{ fontSize: '12px' }}>Start a run from the Cockpit to view its history here.</span>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="cr-history-empty" style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--cr-text-muted)' }}>
+            <p>No runs match {`"${query}"`}.</p>
           </div>
         ) : (
           <div className="cr-history-scroll" ref={range.ref}>
@@ -61,7 +118,7 @@ export function CockpitHistory({ runs = [], onSelectRun, currentRunId, env, isLo
               </tr>
             </thead>
             <tbody>
-              {list.map((r) => {
+              {filtered.map((r) => {
                 const runId = r.id || r.run_id;
                 const isCurrent = String(currentRunId) === String(runId);
                 const status = r.status || 'Unknown';

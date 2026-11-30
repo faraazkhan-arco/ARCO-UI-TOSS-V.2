@@ -1,12 +1,11 @@
 import { parseIsoDate } from '../scheduler/schedulerModel.js';
+import { jobBucket } from './cockpitUtils.js';
 
 /**
  * Logic for KPI tiles, distribution ring, and job status trend calculations.
  */
 
-const SUCCESS = new Set(['Done']);
-const FAILED = new Set(['Failed', 'Killed']);
-const LIVE = new Set(['Running', 'Queued']);
+// what a status means is decided in one place (jobBucket): the backend sends SUCCESS / FAILED / RUNNING, other sources Done / Failed / Running
 export const STEPS = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400];
 
 export const share = (n, total) => (total ? Math.round((n / total) * 1000) / 10 : 0);
@@ -111,9 +110,9 @@ export function trend(jobs = [], run = {}, now = Date.now(), max = 18) {
   };
 
   for (const j of jobs) {
-    if (SUCCESS.has(j.status) && j.ended_at) buckets[at(j.ended_at)].success++;
-    else if (FAILED.has(j.status) && j.ended_at) buckets[at(j.ended_at)].failed++;
-    else if (LIVE.has(j.status) && j.started_at) buckets[at(j.started_at)].running++;
+    if (jobBucket(j.status) === 'done' && j.ended_at) buckets[at(j.ended_at)].success++;
+    else if (jobBucket(j.status) === 'failed' && j.ended_at) buckets[at(j.ended_at)].failed++;
+    else if (jobBucket(j.status) === 'running' && j.started_at) buckets[at(j.started_at)].running++;
   }
   return { stepSeconds, buckets };
 }
@@ -144,17 +143,17 @@ export function groupRows(jobs = [], groupOfFn = (name) => 'EOD-CORE') {
     r.total++;
     r.first = Math.min(r.first, j.level ?? r.first);
 
-    const st = (j.status || '').toUpperCase();
-    if (['DONE', 'SUCCESS', 'FINISHED', 'OK'].includes(st)) {
+    const b = jobBucket(j.status);
+    if (b === 'done') {
       r.ok++;
       r.success++;
-    } else if (['FAILED', 'ERROR', 'NOTOK', 'KILLED', 'ABORTED'].includes(st)) {
+    } else if (b === 'failed') {
       r.failed++;
-    } else if (['RUNNING', 'ACTIVE', 'QUEUED', 'SUBMITTED'].includes(st)) {
+    } else if (b === 'running') {
       r.running++;
-    } else if (['ON HOLD', 'ON_HOLD', 'HOLD'].includes(st)) {
+    } else if (b === 'hold') {
       r.on_hold++;
-    } else if (['SKIPPED', 'IGNORED'].includes(st)) {
+    } else if (b === 'skipped') {
       r.skipped++;
     } else {
       r.waiting++;
@@ -183,21 +182,21 @@ export function groupRows(jobs = [], groupOfFn = (name) => 'EOD-CORE') {
 
 export function upcoming(jobs = [], limit = 5) {
   return jobs
-    .filter((j) => j.status === 'Waiting' || j.status === 'On hold' || j.status === 'Skipped')
+    .filter((j) => ['waiting', 'hold', 'skipped'].includes(jobBucket(j.status)))
     .slice(0, limit)
     .map((j) => ({ name: j.name, group: j.group || 'EOD-CORE', level: j.level || 1, status: j.status }));
 }
 
 export function runningRows(jobs = [], limit = 5) {
   return jobs
-    .filter((j) => LIVE.has(j.status))
+    .filter((j) => jobBucket(j.status) === 'running')
     .slice(0, limit)
     .map((j) => ({ name: j.name, group: j.group || 'EOD-CORE', status: j.status, started_at: j.started_at }));
 }
 
 export function failureRows(jobs = [], limit = 5) {
   return jobs
-    .filter((j) => FAILED.has(j.status))
+    .filter((j) => jobBucket(j.status) === 'failed')
     .slice(0, limit)
     .map((j) => ({ name: j.name, group: j.group || 'EOD-CORE', status: j.status, error_message: j.error_message || 'Job exited with non-zero exit code' }));
 }

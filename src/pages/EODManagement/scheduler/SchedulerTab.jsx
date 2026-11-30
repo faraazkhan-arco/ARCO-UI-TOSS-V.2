@@ -1,18 +1,18 @@
 import { Component, useEffect, useMemo, useState, useRef } from 'react';
-import { Calendar, Gauge, Plus, Server, Settings, Layers } from 'lucide-react';
+import { Calendar, Gauge, Plus, Server } from 'lucide-react';
 import { Button } from '@components/ui/Button/Button';
 import { AdminModal } from '@components/ui/AdminModal/AdminModal';
-import { Toggle } from '@components/ui/Toggle/Toggle';
+import Select from '@components/forms/Select/Select';
+// import { Toggle } from '@components/ui/Toggle/Toggle';
 import { useAuth } from '@hooks/useAuth';
 import { useToast } from '@hooks/useToast';
 import { eodSchedulerService as svc, errorText } from '@services/eodSchedulerService';
 import { engineNotice, isEnvironmentCode } from './schedulerModel';
 import { usePolling, useResource } from './useResource';
 import { RunsPanel } from './components/RunsPanel';
-import { SettingsPanel } from './components/SettingsPanel';
-import { TargetsPanel } from './components/TargetsPanel';
+import { EnvironmentPanel } from './components/EnvironmentPanel';
 import { CockpitTab } from '../cockpit/CockpitTab';
-import { ServersQueueTab } from '../cockpit/ServersQueueTab';
+// import { ServersQueueTab } from '../cockpit/ServersQueueTab';
 import { WorkflowPanel } from './components/WorkflowPanel';
 import { SchedulesNewSection } from '../components/SchedulesNewSection';
 import { PageSkeleton } from './components/SchedulerSkeletons';
@@ -25,10 +25,11 @@ import './SchedulerTab.css';
 const SECTIONS = [
   { key: 'cockpit', label: 'Control Run Cockpit', Icon: Gauge },
   { key: 'schedule', label: 'Schedule', Icon: Calendar },
-  { key: 'targets', label: 'Target Server', Icon: Server },
-  { key: 'settings', label: 'Settings', Icon: Settings },
-  { key: 'serversQueue', label: 'Servers & Queue', Icon: Layers },
+  // target servers and settings are one tab; the old 'settings' key is kept as an alias that opens it at the settings
+  { key: 'targets', label: 'Environment', Icon: Server },
+  // { key: 'serversQueue', label: 'Servers & Queue', Icon: Layers },
 ];
+const SECTION_ALIAS = { settings: 'targets' };
 const STORAGE_KEY = 'toss.eodScheduler.environment';
 const SECTION_STORAGE_KEY = 'toss.eodScheduler.section';
 
@@ -49,7 +50,8 @@ const remember = (code) => {
 
 const rememberedSection = () => {
   try {
-    const s = window.localStorage.getItem(SECTION_STORAGE_KEY);
+    const stored = window.localStorage.getItem(SECTION_STORAGE_KEY);
+    const s = SECTION_ALIAS[stored] || stored;
     return SECTIONS.some((sec) => sec.key === s) ? s : 'cockpit';
   } catch {
     return 'cockpit';
@@ -99,17 +101,32 @@ class TabBoundary extends Component {
  * The Control-M style scheduler. Everything in it belongs to ONE environment (Dev, SIT, UAT ...): its own workflow, approval, settings, target
  * servers, runs and schedule. Switching environment never mixes data.
  */
-export function SchedulerTab() {
+export function SchedulerTab({ initialSection } = {}) {
   const { hasPermission } = useAuth();
   const toast = useToast();
   const envs = useResource(() => svc.listEnvironments(), []);
   usePolling(() => envs.reload(true), 15000); // who serves which environment changes without any click
   const [env, setEnv] = useState(remembered);
-  const [section, setSectionState] = useState(rememberedSection);
+  const sectionOf = (key) => SECTION_ALIAS[key] || key;
+  const [section, setSectionState] = useState(() =>
+    initialSection && SECTIONS.some((sec) => sec.key === sectionOf(initialSection))
+      ? sectionOf(initialSection)
+      : rememberedSection(),
+  );
+  const [envFocus, setEnvFocus] = useState(initialSection === 'settings' ? 'settings' : null);
   const setSection = (sec) => {
-    setSectionState(sec);
-    rememberSection(sec);
+    const key = sectionOf(sec);
+    setSectionState(key);
+    rememberSection(key);
+    setEnvFocus(sec === 'settings' ? 'settings' : null);
   };
+  useEffect(() => {
+    if (initialSection && SECTIONS.some((sec) => sec.key === sectionOf(initialSection))) {
+      setSectionState(sectionOf(initialSection));
+      rememberSection(sectionOf(initialSection));
+      setEnvFocus(initialSection === 'settings' ? 'settings' : null);
+    }
+  }, [initialSection]);
   const [focusRun, setFocusRun] = useState('');
   const [creating, setCreating] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -117,6 +134,23 @@ export function SchedulerTab() {
 
   const knownRunIdsRef = useRef(new Set());
   const initialRunsLoadedRef = useRef(false);
+
+  // Check if the selected environment has workflow files and at least one target server
+  const envWorkflow = useResource(
+    () => (env ? svc.getWorkflow(env).catch(() => null) : Promise.resolve(null)),
+    [env],
+  );
+  const envTargets = useResource(
+    () => (env ? svc.listTargets(env).catch(() => []) : Promise.resolve([])),
+    [env],
+  );
+  const envHasFiles = Boolean(
+    envWorkflow.data?.loaded || (envWorkflow.data?.files || []).length > 0,
+  );
+  // listTargets answers { targets, mappings, ... } (the failure fallback above is a plain array): read the list from either
+  const envTargetList = Array.isArray(envTargets.data) ? envTargets.data : (envTargets.data?.targets ?? []);
+  const envHasTarget = envTargetList.length > 0;
+  const scheduleReady = envHasFiles && envHasTarget;
 
   // Monitor environment runs to auto-switch to Control Run Cockpit whenever any run triggers
   const envRuns = useResource(
@@ -262,47 +296,43 @@ export function SchedulerTab() {
 
   return (
     <>
-      {/* Same tab bar as the EOD Management page; environment controls sit on its right */}
       <div className="eod-tabs" role="tablist">
         <div className="eod-tabs-nav">
-          {current
-            ? SECTIONS.map(({ key, label, Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={section === key}
-                  className="eod-tab"
-                  data-active={section === key}
-                  onClick={() => setSection(key)}
-                >
-                  <Icon className="eod-tab-icon" />
-                  <span className="eod-tab-label">{label}</span>
-                </button>
-              ))
-            : null}
+          {SECTIONS.map(({ key, label, Icon }) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={section === key}
+              className="eod-tab"
+              data-active={section === key}
+              onClick={() => setSection(key)}
+            >
+              <Icon className="eod-tab-icon" />
+              <span className="eod-tab-label">{label}</span>
+            </button>
+          ))}
         </div>
 
         {/* Environment controls (hidden on global Servers & Queue tab) */}
         {section !== 'serversQueue' ? (
           <div className="eodsch-topbar-right">
-            <label className="eodsch-field-inline">
-              Environment
-              <select
+            <div className="eodsch-field-inline eodsch-env-select-wrap">
+              <span>Environment</span>
+              <Select
                 value={env}
-                onChange={(e) => choose(e.target.value)}
+                onChange={(val) => choose(val)}
                 disabled={!list.length}
-                aria-label="Environment"
-              >
-                {list.map((e) => (
-                  <option key={e.code} value={e.code}>
-                    {e.code} — {e.name}
-                    {e.enabled ? '' : ' (disabled)'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {canAdmin && current ? (
+                width="200px"
+                className="eodsch-env-select"
+                placeholder="Select environment…"
+                options={list.map((e) => ({
+                  value: e.code,
+                  label: `${e.code} — ${e.name}${e.enabled ? '' : ' (disabled)'}`,
+                }))}
+              />
+            </div>
+            {/* {canAdmin && current ? (
               <div className="eodsch-field-inline">
                 <span>Enabled</span>
                 <Toggle
@@ -311,7 +341,7 @@ export function SchedulerTab() {
                   ariaLabel="Environment enabled"
                 />
               </div>
-            ) : null}
+            ) : null} */}
             {canAdmin ? (
               <Button
                 size="sm"
@@ -370,11 +400,30 @@ export function SchedulerTab() {
                     onNavigateSection={setSection}
                   />
                 ) : null}
-                {section === 'schedule' ? <SchedulesNewSection selectedEnv={env} /> : null}
-                {section === 'targets' ? (
-                  <TargetsPanel env={env} onReturnToSchedule={() => setSection('schedule')} />
+                {section === 'schedule' ? (
+                  !envWorkflow.loading && !envTargets.loading && !scheduleReady ? (
+                    <div className="eodsch-empty">
+                      <strong>Schedule is not available yet.</strong>
+                      <p className="eodsch-muted">
+                        {!envHasFiles && !envHasTarget
+                          ? 'Upload a workflow XML file in Control Run Cockpit and configure a Target Server for this environment first.'
+                          : !envHasFiles
+                            ? 'Upload a workflow XML file in Control Run Cockpit before creating schedules.'
+                            : 'Add and connect a Target Server for this environment before creating schedules.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <SchedulesNewSection selectedEnv={env} />
+                  )
                 ) : null}
-                {section === 'serversQueue' ? (
+                {section === 'targets' ? (
+                  <EnvironmentPanel
+                    env={env}
+                    focus={envFocus}
+                    onReturnToSchedule={() => setSection('schedule')}
+                  />
+                ) : null}
+                {/* {section === 'serversQueue' ? (
                   <ServersQueueTab
                     env={env}
                     onNavigateEnv={(envCode) => {
@@ -382,8 +431,7 @@ export function SchedulerTab() {
                       setSection('cockpit');
                     }}
                   />
-                ) : null}
-                {section === 'settings' ? <SettingsPanel env={env} /> : null}
+                ) : null} */}
               </div>
             </TabBoundary>
           )}

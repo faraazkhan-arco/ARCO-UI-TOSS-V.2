@@ -3,6 +3,7 @@ import { BaseEdge, EdgeLabelRenderer, Handle, Position, getBezierPath } from '@x
 import { AlertTriangle, Clock, FolderTree, Hourglass, Layers, Loader2, Play, Repeat, Terminal } from 'lucide-react';
 import { JobStateBadge } from '../JobStateBadge';
 import { jobState, stateInfo, waitingSummary } from '../jobStates';
+import { normalizeJobState } from '../cockpitUtils';
 
 const priorityBadge = (p) =>
   p === '1' || p === 'AA' ? (
@@ -13,12 +14,7 @@ const priorityBadge = (p) =>
 
 /** A run status as a tone: only shown when the job carries one (the Flow tab). */
 export function statusTone(status) {
-  const s = String(status || '').toLowerCase();
-  if (['done', 'success', 'ok', 'finished'].includes(s)) return 'success';
-  if (['running', 'active'].includes(s)) return 'info';
-  if (['failed', 'error', 'notok'].includes(s)) return 'danger';
-  if (['on hold', 'hold'].includes(s)) return 'warning';
-  return 'neutral';
+  return normalizeJobState(status).tone;
 }
 
 const seconds = (n) => {
@@ -67,20 +63,20 @@ export const JobNode = memo(function JobNode({ data, selected, targetPosition, s
               Cyclic
             </span>
           )}
-          {!job.status && priorityBadge(job.priority)}
+          {!job.status && job.priority ? priorityBadge(job.priority) : null}
         </div>
       </div>
 
       <div className="jsv-card-body">
-        <div className="jsv-card-name" title={job.name}>
+        <div className="jsv-card-name">
           {job.name}
         </div>
-        <div className="jsv-card-path" title={job.folder}>
+        <div className="jsv-card-path">
           <span aria-hidden="true">📁</span>
           <span>{job.folder || '—'}</span>
         </div>
         {job.cmd ? (
-          <div className="jsv-cmd" title={job.cmd}>
+          <div className="jsv-cmd">
             $ {job.cmd}
           </div>
         ) : null}
@@ -173,10 +169,10 @@ export function StreamEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosit
   const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
 
   if (data?.kind === 'contains') {
-    return <BaseEdge id={id} path={path} className="jsv-edge-contains" markerEnd={markerEnd} />;
+    return <BaseEdge id={id} path={path} className={`jsv-edge-contains${data?.muted ? ' is-muted' : ''}`} markerEnd={markerEnd} />;
   }
 
-  const tone = data?.isNotOk ? 'danger' : data?.isOk ? 'success' : 'neutral';
+  const tone = data?.muted ? 'neutral' : data?.isNotOk ? 'danger' : data?.isOk ? 'success' : 'neutral';
   const name = data?.conditionName || '';
   return (
     <>

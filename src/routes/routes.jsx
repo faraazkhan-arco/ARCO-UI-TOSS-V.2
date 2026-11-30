@@ -217,6 +217,38 @@ export const routes = [
                 ),
               },
               {
+                path: ROUTES.EOD_MANAGEMENT_2_COCKPIT,
+                element: (
+                  <RequirePermission codes={['EOD_SCHEDULER_VIEW', 'EOD_CONTROL_VIEW']}>
+                    <EODManagement2Page section="cockpit" />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: ROUTES.EOD_MANAGEMENT_2_SCHEDULE,
+                element: (
+                  <RequirePermission codes={['EOD_SCHEDULER_VIEW', 'EOD_CONTROL_VIEW']}>
+                    <EODManagement2Page section="schedule" />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: ROUTES.EOD_MANAGEMENT_2_TARGETS,
+                element: (
+                  <RequirePermission codes={['EOD_SCHEDULER_VIEW', 'EOD_CONTROL_VIEW']}>
+                    <EODManagement2Page section="targets" />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: ROUTES.EOD_MANAGEMENT_2_SETTINGS,
+                element: (
+                  <RequirePermission codes={['EOD_SCHEDULER_VIEW', 'EOD_CONTROL_VIEW']}>
+                    <EODManagement2Page section="settings" />
+                  </RequirePermission>
+                ),
+              },
+              {
                 path: ROUTES.CONSULTANTS,
                 element: (
                   // Consultants, Inactive Consultants, and Teams are

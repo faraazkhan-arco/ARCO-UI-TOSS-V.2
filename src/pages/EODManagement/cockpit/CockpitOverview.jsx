@@ -5,6 +5,7 @@ import {
   Circle,
   Gauge,
   GitFork,
+  Info,
   Layers,
   ListOrdered,
   Pause,
@@ -17,13 +18,23 @@ import {
   X,
 } from 'lucide-react';
 import { CockpitIcon } from './IconSprite';
-import { JobStateBadge } from './JobStateBadge';
-import { overviewBucket, overviewCounts, overviewFilters, overviewJobs, runOnlyJobs } from './overviewModel';
 import { trend, niceTicks, groupRows } from './rundashUtils';
 import { getGroupColor } from './cockpitData';
-import { formatClockTime, formatFullDateTime } from '../scheduler/schedulerModel';
-import { timingText } from './runWizardModel';
+import {
+  formatClockTime,
+  formatDuration,
+  formatFullDateTime,
+  secondsBetween,
+} from '../scheduler/schedulerModel';
 
+import { OverviewSkeleton } from './OverviewSkeleton';
+import { StatusDistribution } from './StatusDistribution';
+import { TrendTip } from './TrendTip';
+import { RunRing } from './RunRing';
+import { runSummary } from './runStatusModel';
+import { JobStateBadge } from './JobStateBadge';
+import { overviewBucket, overviewCounts, overviewFilters, overviewJobs, runOnlyJobs } from './overviewModel';
+import { timingText } from './runWizardModel';
 export function formatJobTarget(target, nodeid) {
   if (!target) return nodeid || '—';
   if (typeof target === 'string') return target;
@@ -50,22 +61,27 @@ export function CockpitOverview({
   onAddJob,
   onEditJob,
   onDeleteJob,
-  canRun,
+  canRun = false,
+  canEdit = false,
   isLoading = false,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [hoverBar, setHoverBar] = useState(null); // the bar of the trend chart under the pointer
+  const showTip = (i, kind, e) => {
+    const box = e.currentTarget.ownerSVGElement.getBoundingClientRect();
+    setHoverBar({ i, kind, x: e.clientX - box.left, y: e.clientY - box.top, w: box.width });
+  };
 
   // Combine definition & run jobs (Always called at top level)
   const allJobs = useMemo(() => overviewJobs(definition?.jobs, run?.jobs), [run?.jobs, definition?.jobs]);
 
   const counts = useMemo(() => overviewCounts(allJobs), [allJobs]);
+  // the ring and the status bar count only the jobs the run itself has
   const runCounts = useMemo(() => overviewCounts(runOnlyJobs(allJobs)), [allJobs]);
 
   const total = runCounts.total;
-  const completed = runCounts.done;
-  const isFinished = run?.status?.toLowerCase() === 'finished' || (total > 0 && completed === total);
-  const pct = total ? (isFinished ? 100 : Math.min(99, Math.floor((completed / total) * 100))) : 0;
+  const summary = runSummary({ counts: runCounts, run, isReady: Boolean(run?.isReadyState) });
   const tr = trend(allJobs, run || {});
 
   // SVG Trend Bar Chart Calculations
@@ -106,10 +122,6 @@ export function CockpitOverview({
   }, [buckets, bw, gap, P.l]);
 
   // SVG Circular progress
-  const ringRadius = 48;
-  const strokeWidth = 12;
-  const circ = 2 * Math.PI * ringRadius;
-  const strokeDashoffset = circ - (pct / 100) * circ;
 
   const appGroups = useMemo(() => {
     const jobDefMap = new Map();
@@ -123,7 +135,11 @@ export function CockpitOverview({
         const folderName = f.folder || 'EOD-CORE';
         for (const fj of f.jobs || []) {
           const existing = jobDefMap.get(fj.name) || {};
-          jobDefMap.set(fj.name, { ...existing, group: existing.group || folderName, folder: folderName });
+          jobDefMap.set(fj.name, {
+            ...existing,
+            group: existing.group || folderName,
+            folder: folderName,
+          });
         }
       }
     }
@@ -155,7 +171,8 @@ export function CockpitOverview({
         const matchCmd = typeof j.command === 'string' && j.command.toLowerCase().includes(q);
         const targetStr = formatJobTarget(j.target, j.nodeid);
         const matchTarget = targetStr.toLowerCase().includes(q);
-        const matchSchedule = typeof j.schedule === 'string' && j.schedule.toLowerCase().includes(q);
+        const matchSchedule =
+          typeof j.schedule === 'string' && j.schedule.toLowerCase().includes(q);
         if (!matchName && !matchCmd && !matchTarget && !matchSchedule) return false;
       }
       return true;
@@ -166,17 +183,7 @@ export function CockpitOverview({
 
   // Early returns can now happen safely AFTER all hooks have executed
   if (isLoading) {
-    return (
-      <div className="cr-overview-content cr-loading-state">
-        <div style={{ maxWidth: '440px', margin: '0 auto', textAlign: 'center' }}>
-          <span className="cr-spinner" style={{ width: '32px', height: '32px', marginBottom: '16px' }} />
-          <h2 style={{ fontSize: '18px', margin: '12px 0 6px', color: 'var(--cr-text)' }}>Loading Batch Overview...</h2>
-          <p style={{ fontSize: '13px', lineHeight: 1.5, color: 'var(--cr-text-muted)' }}>
-            Fetching execution details and job metrics for this environment.
-          </p>
-        </div>
-      </div>
-    );
+    return <OverviewSkeleton label="Loading batch overview" canEdit={canEdit} />;
   }
 
   if (!run) {
@@ -184,9 +191,12 @@ export function CockpitOverview({
       <div className="cr-overview-content" style={{ padding: '48px 16px', textAlign: 'center' }}>
         <div style={{ maxWidth: '440px', margin: '0 auto', color: 'var(--cr-text-muted)' }}>
           <CockpitIcon name="i-branch" className="xl" />
-          <h2 style={{ fontSize: '18px', margin: '12px 0 6px', color: 'var(--cr-text)' }}>No Run Selected</h2>
+          <h2 style={{ fontSize: '18px', margin: '12px 0 6px', color: 'var(--cr-text)' }}>
+            No Run Selected
+          </h2>
           <p style={{ fontSize: '13px', lineHeight: 1.5 }}>
-            There is no active run or selected past run for this environment. Start a run or select one from History to view execution progress.
+            There is no active run or selected past run for this environment. Start a run or select
+            one from History to view execution progress.
           </p>
           {canRun && onStartRun && (
             <button
@@ -280,9 +290,21 @@ export function CockpitOverview({
           </header>
           <div className="cr-trend-chart-body">
             {run.isReadyState || buckets.length === 0 ? (
-              <div style={{ height: '160px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--cr-text-muted)', gap: '8px' }}>
+              <div
+                style={{
+                  height: '160px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--cr-text-muted)',
+                  gap: '8px',
+                }}
+              >
                 <CockpitIcon name="i-waiting" className="md" />
-                <span style={{ fontSize: '12.5px' }}>Workflow ready to run. Start execution to display real-time progress trend.</span>
+                <span style={{ fontSize: '12.5px' }}>
+                  Workflow ready to run. Start execution to display real-time progress trend.
+                </span>
               </div>
             ) : (
               <svg viewBox={`0 0 ${W} ${H}`} className="cr-trend-svg" preserveAspectRatio="none">
@@ -301,8 +323,14 @@ export function CockpitOverview({
                 {buckets.map((b, i) => {
                   const x = P.l + i * (bw + gap);
                   const successH = Math.max(0, Math.min(ih, ((b.success || 0) / topTick) * ih));
-                  const failedH = Math.max(0, Math.min(ih - successH, ((b.failed || 0) / topTick) * ih));
-                  const runningH = Math.max(0, Math.min(ih - successH - failedH, ((b.running || 0) / topTick) * ih));
+                  const failedH = Math.max(
+                    0,
+                    Math.min(ih - successH, ((b.failed || 0) / topTick) * ih),
+                  );
+                  const runningH = Math.max(
+                    0,
+                    Math.min(ih - successH - failedH, ((b.running || 0) / topTick) * ih),
+                  );
 
                   const successY = Math.max(P.t, P.t + ih - successH);
                   const failedY = Math.max(P.t, successY - failedH);
@@ -311,36 +339,81 @@ export function CockpitOverview({
                   return (
                     <g key={i}>
                       {b.success > 0 && (
-                        <rect x={x} y={successY} width={bw} height={successH} rx="1.5" className="cr-bar-success">
-                          <title>{`${b.success} finished`}</title>
-                        </rect>
+                        <rect
+                          x={x}
+                          y={successY}
+                          width={bw}
+                          height={successH}
+                          rx="1.5"
+                          className="cr-bar-success"
+                          onMouseEnter={(e) => showTip(i, 'success', e)}
+                          onMouseMove={(e) => showTip(i, 'success', e)}
+                          onMouseLeave={() => setHoverBar(null)}
+                        ></rect>
                       )}
                       {b.failed > 0 && (
-                        <rect x={x} y={failedY} width={bw} height={failedH} rx="1.5" className="cr-bar-failed">
-                          <title>{`${b.failed} failed`}</title>
-                        </rect>
+                        <rect
+                          x={x}
+                          y={failedY}
+                          width={bw}
+                          height={failedH}
+                          rx="1.5"
+                          className="cr-bar-failed"
+                          onMouseEnter={(e) => showTip(i, 'failed', e)}
+                          onMouseMove={(e) => showTip(i, 'failed', e)}
+                          onMouseLeave={() => setHoverBar(null)}
+                        ></rect>
                       )}
                       {b.running > 0 && (
-                        <rect x={x} y={runningY} width={bw} height={runningH} rx="1.5" className="cr-bar-running">
-                          <title>{`${b.running} running`}</title>
-                        </rect>
+                        <rect
+                          x={x}
+                          y={runningY}
+                          width={bw}
+                          height={runningH}
+                          rx="1.5"
+                          className="cr-bar-running"
+                          onMouseEnter={(e) => showTip(i, 'running', e)}
+                          onMouseMove={(e) => showTip(i, 'running', e)}
+                          onMouseLeave={() => setHoverBar(null)}
+                        ></rect>
                       )}
                     </g>
                   );
                 })}
 
                 {timeLabels.map((lbl, idx) => (
-                  <text key={idx} x={lbl.x} y={H - 4} className="cr-axis-label" textAnchor={lbl.anchor}>
+                  <text
+                    key={idx}
+                    x={lbl.x}
+                    y={H - 4}
+                    className="cr-axis-label"
+                    textAnchor={lbl.anchor}
+                  >
                     {lbl.text}
                   </text>
                 ))}
               </svg>
             )}
+            {hoverBar && buckets[hoverBar.i] ? (
+              <TrendTip
+                bucket={buckets[hoverBar.i]}
+                kind={hoverBar.kind}
+                x={hoverBar.x}
+                y={hoverBar.y}
+                width={hoverBar.w}
+              />
+            ) : null}
           </div>
           <footer className="cr-trend-legend">
-            <span className="cr-leg-item"><i className="cr-leg-dot done" /> Completed</span>
-            <span className="cr-leg-item"><i className="cr-leg-dot failed" /> Failed</span>
-            <span className="cr-leg-item"><i className="cr-leg-dot running" /> Running</span>
+            <span className="cr-leg-item">
+              <i className="cr-leg-dot done" /> Completed
+            </span>
+            <span className="cr-leg-item">
+              <i className="cr-leg-dot failed" /> Failed
+            </span>
+            <span className="cr-leg-item">
+              <i className="cr-leg-dot running" /> Running
+            </span>
           </footer>
         </section>
 
@@ -353,30 +426,16 @@ export function CockpitOverview({
             </div>
           </header>
           <div className="cr-run-status-body">
-            <div className="cr-ring-wrapper">
-              <svg width="124" height="124" viewBox="0 0 130 130" className="cr-ring-svg">
-                <circle cx="65" cy="65" r={ringRadius} className="cr-ring-bg" strokeWidth={strokeWidth} />
-                <circle
-                  cx="65"
-                  cy="65"
-                  r={ringRadius}
-                  className={`cr-ring-progress ${isFinished ? 'done' : (run.isReadyState ? 'waiting' : 'running')}`}
-                  strokeWidth={strokeWidth}
-                  strokeDasharray={circ}
-                  strokeDashoffset={strokeDashoffset}
-                  strokeLinecap="round"
-                />
-              </svg>
-              <div className="cr-ring-center">
-                <span className="cr-ring-pct">{pct}%</span>
-                <span className="cr-ring-done-lbl">{isFinished ? 'Done' : (run.isReadyState ? 'Ready' : run.status)}</span>
-              </div>
-            </div>
+            <RunRing slices={summary.slices} pct={summary.pct} label={summary.label} />
 
             <div className="cr-rs-meta-list">
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Run</span>
-                <span className="cr-rs-val bold">{run.isReadyState ? `NEW BATCH - ${String(run.environment || 'DEV').toUpperCase()}` : `#${run.id}`}</span>
+                <span className="cr-rs-val bold">
+                  {run.isReadyState
+                    ? `NEW BATCH - ${String(run.environment || 'DEV').toUpperCase()}`
+                    : `#${run.id}`}
+                </span>
               </div>
               {!run.isReadyState && (
                 <div className="cr-rs-row">
@@ -390,18 +449,32 @@ export function CockpitOverview({
               </div>
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Started</span>
-                <span className="cr-rs-val">{formatClockTime(run.started_at)}</span>
+                <span className="cr-rs-val">{formatClockTime(run.started_at || run.started)}</span>
               </div>
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Ended</span>
-                <span className="cr-rs-val">{formatClockTime(run.ended_at)}</span>
+                <span className="cr-rs-val">{formatClockTime(run.ended_at || run.ended)}</span>
               </div>
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Duration</span>
-                <span className="cr-rs-val">{run.isReadyState ? '—' : (run.took || '—')}</span>
+                <span className="cr-rs-val">
+                  {run.isReadyState
+                    ? '—'
+                    : run.took ||
+                      formatDuration(
+                        secondsBetween(run.started_at || run.started, run.ended_at || run.ended),
+                      )}
+                </span>
               </div>
             </div>
           </div>
+          {/* {summary.outcome ? (
+            <div className={`cr-rs-outcome is-${summary.outcome.tone}`} role="status">
+              {summary.outcome.tone === 'failed' ? <X size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
+              <span>{summary.outcome.text}</span>
+            </div>
+          ) : null} */}
+          <StatusDistribution counts={runCounts} />
         </section>
 
         {/* Panel 3: Application Status */}
@@ -426,25 +499,42 @@ export function CockpitOverview({
                   appGroups.map((row) => (
                     <tr key={row.group} className="cr-app-row">
                       <td className="cr-group-cell">
-                        <span className="cr-group-dot" />
+                        <span
+                          className="cr-group-dot"
+                          style={{ backgroundColor: getGroupColor(row.group) }}
+                        />
                         <b>{row.group}</b>
                       </td>
                       <td>
                         <div className="cr-group-bar-wrap">
                           <div className="cr-group-bar-track">
-                            <div className="cr-group-bar-fill done" style={{ width: `${row.pct}%` }} />
+                            <div
+                              className="cr-group-bar-fill done"
+                              style={{ width: `${row.pct}%` }}
+                            />
                           </div>
                           <span className="cr-group-bar-pct">{row.pct}%</span>
                         </div>
                       </td>
                       <td style={{ textAlign: 'right' }} className="mono cr-jobs-sfr">
-                        {row.ok} / {row.failed} / {row.running}
+                        <span className="s-val ok">{row.ok}</span>
+                        <span className="sfr-slash"> / </span>
+                        <span className="f-val bad">{row.failed}</span>
+                        <span className="sfr-slash"> / </span>
+                        <span className="r-val warn">{row.running}</span>
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={3} style={{ textAlign: 'center', padding: '24px 8px', color: 'var(--cr-text-muted)' }}>
+                    <td
+                      colSpan={3}
+                      style={{
+                        textAlign: 'center',
+                        padding: '24px 8px',
+                        color: 'var(--cr-text-muted)',
+                      }}
+                    >
                       No groups recorded for this batch.
                     </td>
                   </tr>
@@ -455,8 +545,8 @@ export function CockpitOverview({
         </section>
       </div>
 
-      {/* ── Bottom Section: Jobs Table Card with Status Filters (Matching Image 1) ── */}
-      <section className="cr-jobs-panel">
+      {/* ── Bottom Section: Jobs Toolbar Above Table + Jobs Table Card ── */}
+      <section className="cr-jobs-section">
         <header className="cr-jobs-panel-header">
           <div className="cr-jobs-panel-title-group">
             <ListOrdered size={18} className="cr-panel-icon" />
@@ -471,7 +561,8 @@ export function CockpitOverview({
                   className={`cr-jobs-filter-btn ${statusFilter === f.id ? 'is-active' : ''}`}
                   onClick={() => setStatusFilter(f.id)}
                 >
-                  {f.label} ({f.count})
+                  <span className="cr-jobs-filter-label">{f.label}</span>
+                  <span className="cr-jobs-filter-badge">{f.count}</span>
                 </button>
               ))}
             </div>
@@ -499,96 +590,128 @@ export function CockpitOverview({
               ) : null}
             </div>
 
-            <button type="button" className="cr-add-job-btn" onClick={onAddJob}>
-              <Plus size={14} />
-              <span>Add Job</span>
-            </button>
+            {canEdit && (
+              <button type="button" className="cr-add-job-btn" onClick={onAddJob}>
+                <Plus size={14} />
+                <span>Add Job</span>
+              </button>
+            )}
           </div>
         </header>
 
-        <div className="cr-jobs-table-wrap" ref={jobsRange.ref}>
-          <table className="cr-jobs-table">
-            <thead>
-              <tr>
-                <th>Job</th>
-                <th>Schedule</th>
-                <th>Waits</th>
-                <th>Target</th>
-                <th>Command</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredJobs.length > 0 ? (
-                filteredJobs.map((j) => (
-                  <tr
-                    key={j.name}
-                    className="cr-job-row"
-                    onClick={() => onSelectJob(j.name)}
-                  >
-                    <td className="cr-job-name-cell">
-                      <strong>{j.name}</strong>
-                    </td>
-                    <td className="cr-job-sched-cell">
-                      {j.schedule || 'No planned time, days ALL'}
-                    </td>
-                    <td className="cr-job-waits-cell">
-                      {j.waits_for?.length ?? j.predecessors?.length ?? (j.waits ?? 0)}
-                    </td>
-                    <td className="cr-job-target-cell">
-                      <span className="cr-target-pill">
-                        {formatJobTarget(j.target, j.nodeid)}
-                      </span>
-                    </td>
-                    <td className="cr-job-cmd-cell">
-                      <code>{j.command || '—'}</code>
-                    </td>
-                    <td className="cr-job-status-cell">
-                      <JobStateBadge job={j} />
-                    </td>
-                    <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn"
-                        aria-label={`Run ${j.name}`}
-                        title={`Run ${j.name}`}
-                        onClick={() => (onPlayJob ? onPlayJob(j.name) : onJobAction?.(j.name, 'run', j))}
+        <div className="cr-jobs-panel">
+          <div className="cr-jobs-table-wrap" ref={jobsRange.ref}>
+            <table className="cr-jobs-table">
+              <thead>
+                <tr>
+                  <th className="cr-job-info-col" aria-label="Details" />
+                  <th>Job</th>
+                  <th>Schedule</th>
+                  <th>Waits</th>
+                  <th>Target</th>
+                  <th>Command</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredJobs.length > 0 ? (
+                  filteredJobs.map((j) => (
+                    <tr key={j.name} className="cr-job-row" onClick={() => onSelectJob(j.name)}>
+                      <td className="cr-job-info-cell" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          className="cr-job-info-btn"
+                          aria-label={`View job details for ${j.name}`}
+                          title={`Click to view job details for ${j.name}`}
+                          onClick={() => onSelectJob(j.name)}
+                        >
+                          <Info size={14} />
+                        </button>
+                      </td>
+                      <td className="cr-job-name-cell">
+                        <strong>{j.name}</strong>
+                      </td>
+                      <td className="cr-job-sched-cell">
+                        {j.schedule || 'No planned time, days ALL'}
+                      </td>
+                      <td className="cr-job-waits-cell">
+                        {j.waits_for?.length ?? j.predecessors?.length ?? j.waits ?? 0}
+                      </td>
+                      <td className="cr-job-target-cell">
+                        <span className="cr-target-pill">
+                          {formatJobTarget(j.target, j.nodeid)}
+                        </span>
+                      </td>
+                      <td
+                        className="cr-job-cmd-cell"
+                        title={j.command || undefined}
+                        data-tip-title="Command"
                       >
-                        <Play size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn edit"
-                        aria-label={`Edit ${j.name}`}
-                        title={`Edit ${j.name}`}
-                        onClick={() => onEditJob?.(j)}
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn danger"
-                        aria-label={`Delete ${j.name}`}
-                        title={`Delete ${j.name}`}
-                        onClick={() => onDeleteJob?.(j)}
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                        <code>{j.command || '—'}</code>
+                      </td>
+                      <td className="cr-job-status-cell">
+                        <JobStateBadge job={j} />
+                      </td>
+                      <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          className="cr-action-icon-btn"
+                          aria-label={`Run ${j.name}`}
+                          title={
+                            canRun ? `Run ${j.name}` : 'You do not have permission to run jobs'
+                          }
+                          disabled={!canRun}
+                          onClick={() =>
+                            onPlayJob ? onPlayJob(j.name) : onJobAction?.(j.name, 'run', j)
+                          }
+                        >
+                          <Play size={13} />
+                        </button>
+                        {canEdit && (
+                          <>
+                            <button
+                              type="button"
+                              className="cr-action-icon-btn edit"
+                              aria-label={`Edit ${j.name}`}
+                              title={`Edit ${j.name}`}
+                              onClick={() => onEditJob?.(j)}
+                            >
+                              <Pencil size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className="cr-action-icon-btn danger"
+                              aria-label={`Delete ${j.name}`}
+                              title={`Delete ${j.name}`}
+                              onClick={() => onDeleteJob?.(j)}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      style={{
+                        textAlign: 'center',
+                        padding: '32px 16px',
+                        color: 'var(--cr-text-muted)',
+                      }}
+                    >
+                      No jobs match the selected filter.
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--cr-text-muted)' }}>
-                    No jobs match the selected filter.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <ScrollRangeFooter range={jobsRange} label="jobs" />
         </div>
-        <ScrollRangeFooter range={jobsRange} label="jobs" />
       </section>
     </div>
   );

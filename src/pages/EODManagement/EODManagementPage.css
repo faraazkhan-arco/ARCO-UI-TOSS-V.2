@@ -186,13 +186,20 @@
 
 /* ── Body ────────────────────────────────────────────────────── */
 .eod-body {
-  flex: 1;
+  padding: 12px 16px 6px;
+  width: 100%;
+  box-sizing: border-box;
   overflow-y: auto;
-  padding: 12px 16px;
+  overflow-x: hidden;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-height: 0;
+  gap: 16px;
+}
+
+.eod-body:has(.cr-overview-content) {
+  overflow-y: hidden;
 }
 
 /* ── Section layout ──────────────────────────────────────────── */
@@ -434,11 +441,22 @@
 }
 
 /* Column widths — table-layout:fixed enforces these */
-.eod-th-env   { width: 130px; }
-.eod-th-status { width: 110px; }
-.eod-th-progress { width: auto; }  /* flex fills remaining */
-.eod-th-date  { width: 140px; }
-.eod-th-dur   { width: 90px; text-align: right; }
+.eod-th-env {
+  width: 130px;
+}
+.eod-th-status {
+  width: 110px;
+}
+.eod-th-progress {
+  width: auto;
+} /* flex fills remaining */
+.eod-th-date {
+  width: 140px;
+}
+.eod-th-dur {
+  width: 90px;
+  text-align: right;
+}
 
 /* Body rows */
 .eod-env-row {
@@ -563,7 +581,7 @@
 }
 .eod-badge.running {
   background: var(--c-success);
-  color:  #ffffff;
+  color: #ffffff;
 }
 .eod-badge.completed {
   background: var(--c-success-light);
@@ -758,7 +776,7 @@
 
 /* Config table (table view overrides) */
 .eod-cfg-table {
-  table-layout: auto;  /* override fixed so cols auto-size */
+  table-layout: auto; /* override fixed so cols auto-size */
 }
 
 .eod-tl-actions {
@@ -962,7 +980,7 @@
   justify-content: flex-end;
   gap: 8px;
   padding: 11px 20px;
-  border-top: 1px solid var(--border-primary); 
+  border-top: 1px solid var(--border-primary);
   background: var(--surface-primary);
   flex-shrink: 0;
 }
@@ -1004,7 +1022,6 @@
 .eod-modal-btn.danger:hover {
   background: var(--bg-hover);
 }
- 
 
 /* ── Configuration grid ──────────────────────────────────────── */
 .eod-config-grid {
@@ -1112,7 +1129,7 @@
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background:  #ffffff;
+  background: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -1141,11 +1158,11 @@
   transition: all 0.12s;
 }
 .eod-icon-btn:hover {
-   color: var(--c-info);
+  color: var(--c-info);
   border-color: var(--c-info);
   background: var(--surface-primary, #ffffff);
 }
-.eod-icon-btn.danger:hover { 
+.eod-icon-btn.danger:hover {
   border-color: var(--c-danger);
   color: var(--c-danger);
 }
@@ -1297,7 +1314,7 @@
 }
 
 .eod-add-btn.primary-green {
-  background: #005A36 !important;
+  background: #005a36 !important;
   color: #ffffff;
   border: 1px solid #004d2e !important;
   border-radius: 6px;
@@ -1307,11 +1324,11 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  cursor: pointer; 
+  cursor: pointer;
 }
 
 .eod-add-btn.primary-green:hover {
-  background: #00472b !important; 
+  background: #00472b !important;
   transform: translateY(-1px);
 }
 
@@ -1353,13 +1370,13 @@
 }
 
 .eod-cal-icon {
-  color: #005A36;
+  color: #005a36;
 }
 
 .eod-schedule-count-pill {
   font-size: 11px;
   font-weight: 600;
-  color: #005A36;
+  color: #005a36;
   background: rgba(0, 90, 54, 0.08);
   padding: 3px 9px;
   border-radius: 12px;
@@ -1461,7 +1478,7 @@
   padding: 3px 8px;
   border-radius: 12px;
   background: rgba(0, 90, 54, 0.08);
-  color: #005A36;
+  color: #005a36;
   font-size: 11px;
   font-weight: 600;
 }
@@ -1498,7 +1515,7 @@
 .eod-empty-add-btn {
   background: transparent;
   border: 1px dashed var(--border-secondary);
-  color: #005A36;
+  color: #005a36;
   padding: 4px 10px;
   border-radius: 4px;
   font-size: 11px;
@@ -1512,7 +1529,7 @@
 
 .eod-empty-add-btn:hover {
   background: rgba(0, 90, 54, 0.05);
-  border-color: #005A36;
+  border-color: #005a36;
 }
 
 /* Modal form & field additions */
@@ -1585,7 +1602,9 @@
   background-color: var(--surface-elevated, #ffffff);
   border: 1px solid var(--border-primary, #e5e7eb);
   border-radius: 8px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  box-shadow:
+    0 10px 25px -5px rgba(0, 0, 0, 0.15),
+    0 8px 10px -6px rgba(0, 0, 0, 0.1);
   overflow: hidden;
   z-index: 99999;
   min-width: 195px;
@@ -1672,7 +1691,7 @@
 }
 
 .eod-context-menu-icon.primary {
-  color: var(--c-primary, #005A36);
+  color: var(--c-primary, #005a36);
 }
 
 .eod-context-menu-icon.success {
@@ -1758,8 +1777,8 @@
 }
 
 .eod-day-nav-btn.active {
-  background: #005A36;
-  border-color: #005A36;
+  background: #005a36;
+  border-color: #005a36;
   color: #ffffff;
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(0, 90, 54, 0.25);
@@ -1775,7 +1794,7 @@
   padding: 1px 4px;
   border-radius: 3px;
   background: rgba(0, 90, 54, 0.12);
-  color: #005A36;
+  color: #005a36;
   letter-spacing: 0.3px;
   text-transform: uppercase;
 }
@@ -1837,7 +1856,9 @@
   flex-direction: column;
   gap: 4px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .eod-sch-metric-card:hover {
@@ -1901,13 +1922,13 @@
   align-items: center;
   gap: 8px;
   font-size: 12.5px;
-  color: #005A36;
+  color: #005a36;
 }
 
 .eod-day-filter-reset-btn {
   background: transparent;
-  border: 1px solid #005A36;
-  color: #005A36;
+  border: 1px solid #005a36;
+  color: #005a36;
   border-radius: 4px;
   padding: 3px 10px;
   font-size: 11.5px;
@@ -1917,7 +1938,7 @@
 }
 
 .eod-day-filter-reset-btn:hover {
-  background: #005A36;
+  background: #005a36;
   color: #ffffff;
 }
 
@@ -1963,7 +1984,7 @@
 }
 
 .eod-scope-filter-btn.active {
-  background: #005A36;
+  background: #005a36;
   color: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 90, 54, 0.25);
 }
@@ -1995,7 +2016,7 @@
 }
 
 .eod-sch-search-input:focus {
-  border-color: #005A36;
+  border-color: #005a36;
 }
 
 .eod-sch-search-clear {
@@ -2028,7 +2049,7 @@
 
 .eod-scope-chip.batch {
   background: rgba(0, 90, 54, 0.08);
-  color: #005A36;
+  color: #005a36;
 }
 
 .eod-scope-chip.target {
@@ -2073,7 +2094,7 @@
   height: 32px;
   border-radius: 6px;
   background: rgba(0, 90, 54, 0.1);
-  color: #005A36;
+  color: #005a36;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2097,7 +2118,7 @@
 .eod-day-count-badge {
   font-size: 11px;
   font-weight: 600;
-  color: #005A36;
+  color: #005a36;
   background: rgba(0, 90, 54, 0.08);
   padding: 2px 8px;
   border-radius: 12px;
@@ -2190,7 +2211,7 @@
 }
 
 .eod-sch-switch input:checked + .eod-sch-slider {
-  background: #005A36;
+  background: #005a36;
 }
 
 .eod-sch-switch input:checked + .eod-sch-slider::after {
@@ -2281,8 +2302,8 @@
 
 .eod-sch-cron-chip:hover {
   background: var(--surface-primary, #ffffff);
-  border-color: #005A36;
-  color: #005A36;
+  border-color: #005a36;
+  color: #005a36;
 }
 
 .eod-sch-cron-chip code {
@@ -2317,7 +2338,7 @@
 
 .eod-sch-countdown-text {
   font-weight: 600;
-  color: #005A36;
+  color: #005a36;
   background: rgba(0, 90, 54, 0.08);
   padding: 1px 5px;
   border-radius: 3px;
@@ -2343,8 +2364,8 @@
   gap: 4px;
   padding: 4px 9px;
   background: transparent;
-  border: 1px solid #005A36;
-  color: #005A36;
+  border: 1px solid #005a36;
+  color: #005a36;
   border-radius: 4px;
   font-size: 11px;
   font-weight: 600;
@@ -2354,7 +2375,7 @@
 }
 
 .eod-sch-run-now-btn:hover {
-  background: #005A36;
+  background: #005a36;
   color: #ffffff;
 }
 
@@ -2388,7 +2409,7 @@
 }
 
 .eod-segmented-btn.active {
-  background: #005A36;
+  background: #005a36;
   color: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 90, 54, 0.25);
 }
@@ -2415,7 +2436,7 @@
 
 .eod-job-select-trigger:focus,
 .eod-job-select-trigger.is-open {
-  border-color: #005A36;
+  border-color: #005a36;
   outline: none;
 }
 
@@ -2590,7 +2611,7 @@
 
 .eod-job-option-item.selected {
   background: rgba(0, 90, 54, 0.08);
-  color: #005A36;
+  color: #005a36;
   font-weight: 600;
 }
 
@@ -2626,7 +2647,7 @@
 }
 
 .eod-job-option-check {
-  color: #005A36;
+  color: #005a36;
   flex-shrink: 0;
 }
 
@@ -2641,7 +2662,7 @@
   margin-top: 8px;
   padding: 4px 10px;
   font-size: 11.5px;
-  background: #005A36;
+  background: #005a36;
   color: #ffffff;
   border: none;
   border-radius: 4px;
@@ -2685,8 +2706,8 @@
 }
 
 .eod-checkbox-chip input:checked + .eod-checkbox-chip-box {
-  background: #005A36;
-  border-color: #005A36;
+  background: #005a36;
+  border-color: #005a36;
   color: #ffffff;
 }
 
@@ -2722,8 +2743,8 @@
 }
 
 .eod-preset-mini-btn:hover {
-  border-color: #005A36;
-  color: #005A36;
+  border-color: #005a36;
+  color: #005a36;
   background: rgba(0, 90, 54, 0.06);
 }
 
@@ -2740,8 +2761,8 @@
 }
 
 .eod-day-select-pill.selected {
-  border-color: #005A36;
-  background: #005A36;
+  border-color: #005a36;
+  background: #005a36;
   color: #ffffff;
 }
 
@@ -2763,8 +2784,8 @@
 }
 
 .eod-quarter-btn.selected {
-  border-color: #005A36;
-  background: #005A36;
+  border-color: #005a36;
+  background: #005a36;
   color: #ffffff;
 }
 
@@ -2782,8 +2803,8 @@
 }
 
 .eod-quarter-pos-btn.selected {
-  border-color: #005A36;
-  background: #005A36;
+  border-color: #005a36;
+  background: #005a36;
   color: #ffffff;
 }
 
@@ -3057,8 +3078,8 @@
   gap: 5px;
   padding: 5px 12px;
   border-radius: 5px;
-  background:  #006633;
-  color:  #ffffff;
+  background: #006633;
+  color: #ffffff;
   border: none;
   font-size: 12px;
   font-weight: 600;
@@ -3068,7 +3089,7 @@
   font-family: var(--font-family);
 }
 .eod-add-btn:hover {
-  background:  #006633;
+  background: #006633;
   box-shadow: 0 2px 8px rgba(0, 102, 51, 0.2);
 }
 
@@ -3079,8 +3100,12 @@
 
 @keyframes eod-shimmer {
   0%,
-  100% { opacity: 1; }
-  50%  { opacity: 0.75; }
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.75;
+  }
 }
 
 /* ── Responsive ──────────────────────────────────────────────── */
@@ -3125,13 +3150,12 @@
   }
 }
 
-
-[data-theme="dark"] .eod-modal {
+[data-theme='dark'] .eod-modal {
   background: var(--surface-secondary);
   border-color: rgba(255, 255, 255, 0.1);
 }
 
-[data-theme="dark"] .eod-confirm-modal {
+[data-theme='dark'] .eod-confirm-modal {
   background: var(--surface-secondary);
   border-color: rgba(255, 255, 255, 0.1);
 }
@@ -3379,7 +3403,6 @@
   font-size: 11px;
   color: var(--text-primary);
 }
-
 
 /* ── This Week's Schedule Section (From Orchestrator / User Screenshot) ── */
 .eod-week-schedule-card {
@@ -3979,7 +4002,6 @@
   font-weight: 600;
 }
 
-
 /* ── Orchestrator Style Schedules Grid & Spacing ── */
 .sc-grid {
   display: flex;
@@ -3995,7 +4017,10 @@
 .sc-cols,
 .sc-card {
   display: grid;
-  grid-template-columns: 44px minmax(140px, 1.8fr) minmax(130px, 1.3fr) minmax(110px, 1.1fr) minmax(110px, 1.1fr) 96px;
+  grid-template-columns: 44px minmax(140px, 1.8fr) minmax(130px, 1.3fr) minmax(110px, 1.1fr) minmax(
+      110px,
+      1.1fr
+    ) 96px;
   column-gap: 10px;
   align-items: center;
   padding: 8px 12px;
@@ -4009,7 +4034,7 @@
   border-bottom: 1px solid var(--border-secondary, #e2e8f0);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: .06em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-tertiary, #64748b);
   user-select: none;
@@ -4077,12 +4102,14 @@
   border-radius: 999px;
   background: #cbd5e1;
   border: 1px solid #94a3b8;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
   pointer-events: none;
 }
 
 .switch span::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 1px;
   left: 1px;
@@ -4157,7 +4184,7 @@
   border-radius: 999px;
   font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: .02em;
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
@@ -4188,7 +4215,7 @@
   font-family: var(--font-family-mono, monospace);
   font-weight: 700;
   font-size: 10px;
-  letter-spacing: .06em;
+  letter-spacing: 0.06em;
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--border-secondary, #cbd5e1);
@@ -4421,7 +4448,6 @@
   gap: 10px;
 }
 
-
 /* ── Modal Top-Left Switch & Days Selection ── */
 .eod-modal-top-bar {
   display: flex;
@@ -4532,7 +4558,9 @@
   z-index: 1;
   background: #ffffff;
   border-radius: 16px;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.24), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.24),
+    0 0 0 1px rgba(0, 0, 0, 0.06);
   padding: 16px;
   width: 324px;
   max-width: 95vw;
@@ -4596,13 +4624,23 @@
 }
 
 @keyframes eodCalFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes eodCalScaleUp {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 /* ── Custom Select Dropdown (Matching Reference Design) ── */
@@ -4719,7 +4757,9 @@
   border: 1px solid var(--c-primary, #005a36);
   border-top: none;
   border-radius: 0 0 7px 7px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0 10px 25px -5px rgba(0, 0, 0, 0.12),
+    0 8px 10px -6px rgba(0, 0, 0, 0.06);
   overflow: hidden;
 }
 
@@ -4867,4 +4907,26 @@
   color: var(--c-primary, #005a36);
   flex-shrink: 0;
   margin-left: 8px;
+}
+
+/* EOD Management 2 tooltips: the same card look as the Job Status Trend tooltip (theme surface, hairline border, soft shadow) */
+.pm-progress-tooltip.eod-tip {
+  padding: 8px 10px;
+  color: var(--text-secondary);
+  background: var(--surface-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+}
+.pm-progress-tooltip.eod-tip .pm-tooltip-title {
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+.pm-progress-tooltip.eod-tip .pm-tooltip-desc {
+  color: var(--text-secondary);
+  text-align: left;
+}
+.pm-progress-tooltip.eod-tip::-webkit-scrollbar-thumb {
+  background: var(--border-secondary);
 }

@@ -47,7 +47,6 @@ export function RunDetailModal({ isOpen, runId, env, onClose }) {
             className="cr-modal-close-btn"
             onClick={onClose}
             aria-label="Close modal"
-            title="Close dialog (Esc)"
           >
             ✕
           </button>

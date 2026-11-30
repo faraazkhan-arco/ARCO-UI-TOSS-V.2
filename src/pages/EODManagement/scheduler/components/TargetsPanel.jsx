@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Check, KeyRound, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Button } from '@components/ui/Button/Button';
+import Select from '@components/forms/Select/Select';
 import { AdminModal } from '@components/ui/AdminModal/AdminModal';
 import { Toggle } from '@components/ui/Toggle/Toggle';
 import { useAuth } from '@hooks/useAuth';
@@ -357,27 +358,26 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
         </table>
         {canWrite && targets.length ? (
           <div className="eodsch-inline-form">
-            <label className="eodsch-field">
+            <div className="eodsch-field" role="group">
               NODEID
-              <select
+              <Select
                 value={map.nodeid}
-                onChange={(e) => setMap({ ...map, nodeid: e.target.value })}
-              >
-                <option value="">
-                  {unmappedNodeids.length
-                    ? `choose… (${unmappedNodeids.length} not mapped yet)`
+                onChange={(val) => setMap({ ...map, nodeid: val })}
+                width="100%"
+                className="cr-run-switch-select"
+                placeholder={
+                  unmappedNodeids.length
+                    ? `Choose… (${unmappedNodeids.length} not mapped yet)`
                     : workflowNodeids.length
-                      ? 'every NODEID of the workflow is mapped'
-                      : 'choose…'}
-                </option>
-                {unmappedNodeids.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-                <option value={OTHER_NODEID}>Other (type it)…</option>
-              </select>
-            </label>
+                      ? 'Every NODEID of the workflow is mapped'
+                      : 'Choose…'
+                }
+                options={[
+                  ...unmappedNodeids.map((n) => ({ value: n, label: n })),
+                  { value: OTHER_NODEID, label: 'Other (type it)…' },
+                ]}
+              />
+            </div>
             {map.nodeid === OTHER_NODEID ? (
               <label className="eodsch-field">
                 NODEID as written in the XML
@@ -388,20 +388,17 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
                 />
               </label>
             ) : null}
-            <label className="eodsch-field">
+            <div className="eodsch-field" role="group">
               Target server
-              <select
+              <Select
                 value={map.target}
-                onChange={(e) => setMap({ ...map, target: e.target.value })}
-              >
-                <option value="">choose…</option>
-                {targets.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={(val) => setMap({ ...map, target: val })}
+                width="100%"
+                className="cr-run-switch-select"
+                placeholder="Choose a target server…"
+                options={targets.map((t) => ({ value: String(t.id), label: t.name }))}
+              />
+            </div>
             <Button
               size="sm"
               disabled={!chosenNodeid || !map.target}
@@ -480,22 +477,20 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
               />
             </label>
-            <label className="eodsch-field">
+            <div className="eodsch-field" role="group">
               Authentication
-              <select
+              <Select
                 value={form.method}
-                onChange={(e) => setForm({ ...form, method: e.target.value })}
-              >
-                {methods.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm({ ...form, method: val })}
+                width="100%"
+                className="cr-run-switch-select"
+                placeholder="Choose…"
+                options={methods.map((m) => ({ value: m, label: m }))}
+              />
               {form.id && targets.find((t) => t.id === form.id)?.auth.method !== form.method ? (
                 <small className="eodsch-bad">Changing the method removes the saved secret.</small>
               ) : null}
-            </label>
+            </div>
             <label className="eodsch-check">
               <input
                 type="checkbox"

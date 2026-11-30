@@ -5,8 +5,10 @@
 .eodsch {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
   gap: 12px;
-  padding: 0 0 12px;
+  padding: 0 0 4px;
   color: var(--text-primary);
   font-family: var(--font-family);
   font-size: 13px;
@@ -695,6 +697,41 @@
 .eodsch-topbar-right .eodsch-field-inline {
   color: var(--text-secondary);
 }
+.eodsch-env-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.eodsch-env-select-wrap > span {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+.cs-trigger.eodsch-env-select {
+  height: 32px;
+  background-color: var(--surface-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-secondary);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+.cs-trigger.eodsch-env-select:hover:not([data-disabled]) {
+  border-color: var(--c-primary, #006633);
+}
+.cs-trigger.eodsch-env-select:focus-visible,
+.cs-trigger.eodsch-env-select[data-state='open'] {
+  outline: none;
+  border-color: var(--c-primary, #006633);
+  box-shadow: 0 0 0 2px rgba(0, 102, 51, 0.14);
+}
 
 /* Shared search control styling across EOD scheduler sections and graph toolbars. */
 .eod-page .eodsch .eodsch-search-control {
@@ -831,7 +868,8 @@
   background-color: var(--surface-primary, #ffffff);
   border: 1px solid var(--border-primary, #e5e7eb);
   border-radius: 8px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15),
+  box-shadow:
+    0 10px 25px -5px rgba(0, 0, 0, 0.15),
     0 8px 10px -6px rgba(0, 0, 0, 0.1);
   overflow: hidden;
   z-index: 99999;
@@ -929,4 +967,59 @@
   opacity: 0.9;
 }
 
+/* Target servers: the shared Select inside a form field looks like the "Selected Workflow" dropdown and fills the field */
+.eodsch .eodsch-field .cs-trigger {
+  width: 100% !important;
+  max-width: none !important;
+  height: 28px;
+  min-height: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-primary);
+  background: var(--surface-primary);
+  border: 1px solid var(--border-secondary);
+}
+.eodsch .eodsch-field .cs-trigger [data-placeholder] {
+  color: var(--text-tertiary);
+}
+.eodsch .eodsch-field .cs-trigger:hover:not([data-disabled]) {
+  border-color: var(--c-primary);
+}
+.eodsch .eodsch-field .cs-trigger[data-state='open'] {
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 2px var(--c-primary-light);
+}
+.eodsch-inline-form .eodsch-field {
+  min-width: 220px;
+}
 
+/* Environment tab: readiness tiles, a switch between servers and settings, and a two-column settings form */
+.eodenv { gap: 14px; }
+.eodenv-section[hidden] { display: none; }
+.eodenv-summary { display: flex; flex-direction: column; gap: 10px; }
+.eodenv-summary-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.eodenv-summary-head strong { font-size: 14px; color: var(--text-primary); }
+.eodenv-note { font-size: 12px; color: var(--text-secondary); }
+.eodenv-checks { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.eodenv-check { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border-primary); border-radius: 12px; background: var(--surface-primary); box-shadow: var(--shadow-sm); min-width: 0; }
+.eodenv-check:has(.eodenv-check-btn) { padding: 0; }
+.eodenv-check-btn { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 12px; cursor: pointer; }
+.eodenv-check-btn:focus, .eodenv-check-btn:focus-visible, .eodenv-check-btn:active { outline: none; box-shadow: none; }
+.eodenv-check-btn:hover { background: var(--bg-hover); }
+.eodenv-check-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px; }
+.eodenv-check.is-ok .eodenv-check-icon { color: var(--c-success); background: var(--c-success-light); }
+.eodenv-check.is-todo .eodenv-check-icon { color: var(--c-warning); background: var(--c-warning-light); }
+.eodenv-check-text { display: flex; flex-direction: column; min-width: 0; }
+.eodenv-check-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
+.eodenv-check-detail { font-size: 13px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eodenv-switch { display: inline-flex; align-self: flex-start; gap: 4px; padding: 4px; border: 1px solid var(--border-primary); border-radius: 10px; background: var(--bg-tertiary); }
+.eodenv-switch-btn { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.eodenv-switch-btn:hover { color: var(--text-primary); }
+.eodenv-switch-btn.is-active { background: var(--surface-primary); color: var(--c-primary); box-shadow: var(--shadow-sm); }
+.eodenv-dot { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 700; }
+.eodenv-dot.is-todo { background: var(--c-warning-light); color: var(--c-warning); }
+.eodenv .eodsch-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; max-width: none; align-items: end; }
+.eodenv .eodsch-settings > p, .eodenv .eodsch-settings > small, .eodenv .eodsch-settings > .eodsch-actions, .eodenv .eodsch-settings > .eodsch-field:has(textarea) { grid-column: 1 / -1; }
+@media (max-width: 1100px) { .eodenv-checks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .eodenv-checks, .eodenv .eodsch-settings { grid-template-columns: minmax(0, 1fr); } }
+.eodenv .eodsch-settings > .eodsch-field-inline { min-height: 32px; }
