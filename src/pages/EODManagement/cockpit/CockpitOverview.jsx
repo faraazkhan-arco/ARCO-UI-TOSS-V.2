@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { CockpitIcon } from './IconSprite';
 import { trend, niceTicks, groupRows } from './rundashUtils';
-import { getGroupColor } from './cockpitData';
+import { getGroupColor } from './groupColors';
 import {
   formatClockTime,
   formatDuration,

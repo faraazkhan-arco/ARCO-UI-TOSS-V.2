@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { computeLayout, fitTransform, closure } from '../layout.js';
 import { runBars, criticalChain, tickStep, clock, dur } from '../timelineUtils.js';
 import { tiles, distribution, trend, groupRows } from '../rundashUtils.js';
-import { generateBatchDefinition, getRun10Data, getRun1Data } from '../cockpitData.js';
+import { generateBatchDefinition, getRun10Data, getRun1Data } from './demoData.js';
 import { isJobProblem, jobFixHint, listText, refusalMessage, refusedJobs } from '../preflightModel.js';
 
 test('cockpit layout computes 40 levels with 309 jobs', () => {

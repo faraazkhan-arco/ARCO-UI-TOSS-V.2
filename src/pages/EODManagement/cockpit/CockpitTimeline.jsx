@@ -2,7 +2,7 @@ import React, { useState, useRef, useMemo } from 'react';
 import Select from '@components/forms/Select/Select';
 import { CockpitIcon } from './IconSprite';
 import { runBars, criticalChain, tickStep, clock, dur, wall } from './timelineUtils';
-import { getGroupColor } from './cockpitData';
+import { getGroupColor } from './groupColors';
 import './CockpitTimeline.css';
 
 import { jobBucket, normalizeJobState } from './cockpitUtils';

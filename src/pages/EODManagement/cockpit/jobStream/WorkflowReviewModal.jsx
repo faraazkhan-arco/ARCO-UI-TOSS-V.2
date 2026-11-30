@@ -4,11 +4,8 @@ import {
   Activity,
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   Database,
-  FileCheck2,
   FileCode,
   FolderOpen,
   FolderTree,
@@ -24,8 +21,6 @@ import {
 } from 'lucide-react';
 import { Button } from '@components/ui/Button/Button';
 import { buildJobStream, listFolders, parseControlMJobs } from './controlmStream';
-import { analyzeControlMImport } from './controlmImportReport';
-import { ImportReportBody } from './ImportReportModal';
 import { StreamFlow } from './StreamFlow';
 import { StreamDrawer } from './StreamDrawer';
 
@@ -45,7 +40,7 @@ function Stat({ icon: Icon, tone, label, value }) {
 
 /**
  * Review step shown in a dialog right after an XML file is chosen: every folder and job of the file as a flow,
- * sequential and parallel steps side by side. Nothing is imported until "Import workflow" is clicked.
+ * sequential and parallel steps side by side. Nothing is uploaded until "Approve and upload" is clicked.
  *
  * @param {File} file
  * @param {() => void} onReject                discard the file
@@ -53,7 +48,6 @@ function Stat({ icon: Icon, tone, label, value }) {
  */
 export function WorkflowReviewModal({ file, onReject, onApprove }) {
   const [state, setState] = useState({ status: 'loading', data: null, error: '' });
-  const [step, setStep] = useState('preview'); // 'preview' | 'report'
   const [direction, setDirection] = useState('LR');
   const [selectedId, setSelectedId] = useState(null);
   const [folder, setFolder] = useState(null); // null = the whole file
@@ -82,10 +76,6 @@ export function WorkflowReviewModal({ file, onReject, onApprove }) {
   const graph = useMemo(
     () => (state.data ? buildJobStream(state.data, { direction, folder }) : null),
     [state.data, direction, folder],
-  );
-  const importReport = useMemo(
-    () => (state.data ? analyzeControlMImport(state.data) : null),
-    [state.data],
   );
   const chooseFolder = useCallback((path) => {
     setFolder(path);
@@ -143,11 +133,11 @@ export function WorkflowReviewModal({ file, onReject, onApprove }) {
         <header className="jsv-header">
           <div className="jsv-brand">
             <div className="jsv-logo" aria-hidden="true">
-              {step === 'report' ? <FileCheck2 size={20} /> : <Workflow size={20} />}
+              <Workflow size={20} />
             </div>
             <div className="jsv-titlebox">
               <h2 id="jsv-title" className="jsv-title">
-                {step === 'report' ? 'Import Report' : 'Review workflow'}
+                Review workflow
               </h2>
               <span className="jsv-filechip" title={file.name}>
                 <FileCode size={14} />
@@ -158,35 +148,21 @@ export function WorkflowReviewModal({ file, onReject, onApprove }) {
           </div>
 
           <div className="jsv-actions">
-            {step === 'preview' ? (
-              <>
-                <div className="jsv-toggle" role="group" aria-label="Flow direction">
-                  <button type="button" className={direction === 'LR' ? 'is-on' : ''} onClick={() => setDirection('LR')} aria-pressed={direction === 'LR'}>
-                    <MoveRight size={14} /> Horizontal
-                  </button>
-                  <button type="button" className={direction === 'TB' ? 'is-on' : ''} onClick={() => setDirection('TB')} aria-pressed={direction === 'TB'}>
-                    <MoveDown size={14} /> Vertical
-                  </button>
-                </div>
-                <Button variant="outline" size="sm" leadingIcon={RotateCcw} onClick={() => setResetKey((k) => k + 1)} disabled={state.status !== 'ready'}>
-                  Reset layout
-                </Button>
-              </>
-            ) : importReport ? (
-              <span
-                className={`jsv-report-badge ${
-                  importReport.hasUnsupported ? 'is-blocked' : 'is-ready'
-                }`}
-              >
-                {importReport.hasUnsupported
-                  ? 'Unsupported Findings — Import Blocked'
-                  : 'Ready to Import'}
-              </span>
-            ) : null}
+            <div className="jsv-toggle" role="group" aria-label="Flow direction">
+              <button type="button" className={direction === 'LR' ? 'is-on' : ''} onClick={() => setDirection('LR')} aria-pressed={direction === 'LR'}>
+                <MoveRight size={14} /> Horizontal
+              </button>
+              <button type="button" className={direction === 'TB' ? 'is-on' : ''} onClick={() => setDirection('TB')} aria-pressed={direction === 'TB'}>
+                <MoveDown size={14} /> Vertical
+              </button>
+            </div>
+            <Button variant="outline" size="sm" leadingIcon={RotateCcw} onClick={() => setResetKey((k) => k + 1)} disabled={state.status !== 'ready'}>
+              Reset layout
+            </Button>
           </div>
         </header>
 
-        {step === 'preview' && stats && (
+        {stats && (
           <div className="jsv-statsbar" aria-label="Workflow summary">
             <div className="jsv-stat jsv-stat-table">
               <Database size={14} aria-hidden="true" />
@@ -229,7 +205,7 @@ export function WorkflowReviewModal({ file, onReject, onApprove }) {
           </div>
         )}
 
-        {step === 'preview' && state.status === 'ready' && graph && (
+        {state.status === 'ready' && graph && (
           <div className="jsv-body">
             <nav className="jsv-folders" aria-label="Folders">
               <div className="jsv-folders-title">Folders</div>
@@ -282,59 +258,25 @@ export function WorkflowReviewModal({ file, onReject, onApprove }) {
             />
           </div>
         )}
-        {step === 'report' && state.status === 'ready' && importReport && (
-          <ImportReportBody report={importReport} />
-        )}
         <footer className="jsv-footer jsv-report-footer">
           <div className="jsv-report-footer-note">
-            {step === 'report' && importReport?.hasUnsupported ? (
-              <span className="is-blocked">
-                Resolve unsupported findings in the Control-M XML before importing.
-              </span>
-            ) : null}
+            Compatibility (supported, partial, unsupported) is checked by the server once the file is uploaded.
           </div>
           <div className="jsv-report-footer-actions">
-            {step === 'report' ? (
-              <Button
-                variant="outline"
-                size="sm"
-                leadingIcon={ArrowLeft}
-                onClick={() => setStep('preview')}
-                disabled={importing}
-              >
-                Back
-              </Button>
-            ) : null}
             <Button variant="outline" size="sm" leadingIcon={X} onClick={onReject} disabled={importing}>
               Reject
             </Button>
-            {step === 'preview' ? (
-              <Button
-                variant="primary"
-                size="sm"
-                trailingIcon={ArrowRight}
-                disabled={state.status !== 'ready'}
-                onClick={() => setStep('report')}
-              >
-                Next
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                leadingIcon={importing ? Loader2 : CheckCircle2}
-                isLoading={importing}
-                disabled={state.status !== 'ready' || Boolean(importReport?.hasUnsupported)}
-                title={
-                  importReport?.hasUnsupported
-                    ? 'Cannot import while unsupported findings exist.'
-                    : 'Import workflow'
-                }
-                onClick={approve}
-              >
-                Import workflow
-              </Button>
-            )}
+            <Button
+              variant="primary"
+              size="sm"
+              leadingIcon={importing ? Loader2 : CheckCircle2}
+              isLoading={importing}
+              disabled={state.status !== 'ready'}
+              title="Upload this workflow; the server then reports what is supported"
+              onClick={approve}
+            >
+              Approve and upload
+            </Button>
           </div>
         </footer>
       </div>

@@ -37,7 +37,7 @@ import { WorkflowReviewModal } from './jobStream/WorkflowReviewModal';
 import { ServerMappingSection } from './jobStream/ServerMappingSection';
 import { ImportReportModal } from './jobStream/ImportReportModal';
 import { parseControlMJobs } from './jobStream/controlmStream';
-import { analyzeControlMImport } from './jobStream/controlmImportReport';
+import { importReportFromView } from './jobStream/backendImportReport';
 import { checkExecutionPreflight, jobBucket, resolveCurrentRunId } from './cockpitUtils';
 import '../scheduler/components/WorkflowPanel.css';
 import './Cockpit.css';
@@ -95,7 +95,11 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const [isRunPaused, setIsRunPaused] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState('');
   const [isStartRunOpen, setIsStartRunOpen] = useState(false);
-  const [startRunScope, setStartRunScope] = useState({ folders: undefined, label: '', name: 'EOD Batch Run' });
+  const [startRunScope, setStartRunScope] = useState({
+    folders: undefined,
+    label: '',
+    name: 'EOD Batch Run',
+  });
   const [isRunPickerOpen, setIsRunPickerOpen] = useState(false);
   const [playJob, setPlayJob] = useState(null); // the job waiting for confirmation: { name, folder }
   const [playingJob, setPlayingJob] = useState(''); // the job whose chain is being started (blocks a second click)
@@ -929,25 +933,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   };
 
   const buildCurrentImportReport = () => {
-    const jobs = (view.folders || []).flatMap((f) =>
-      (f.jobs || []).map((j) => ({
-        id: `job__${f.folder}__${j.name}`,
-        name: j.name,
-        tasktype: j.tasktype || 'Command',
-        isFolder: false,
-        folderPath: [f.folder],
-        folder: f.folder,
-        nodeid: j.nodeid || '',
-        cyclic: Boolean(j.cyclic),
-        critical: Boolean(j.critical),
-        cmd: j.command || j.cmd || '',
-        fromTime: j.from_time || j.fromTime || '',
-        toTime: j.to_time || j.toTime || '',
-        inConditions: (j.waits_for || []).map((name) => ({ name, sign: 'ADD' })),
-        outConditions: (j.produces || []).map((name) => ({ name, sign: 'ADD', code: 'OK' })),
-      })),
-    );
-    const report = analyzeControlMImport({ tableName: view.meta?.filename || '', jobs }, view);
+    const report = importReportFromView(view);
     return { filename: view.meta?.filename || 'workflow.xml', report };
   };
 
@@ -1015,7 +1001,9 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
       if (answer && !['PENDING', 'CLAIMED'].includes(answer.status)) {
         fail(answer.result?.message || `The engine answered ${answer.status}.`);
       } else {
-        fail('No engine answered within 30 seconds. Verify that an engine is serving this environment.');
+        fail(
+          'No engine answered within 30 seconds. Verify that an engine is serving this environment.',
+        );
       }
     } catch (err) {
       fail(errorText(err));
@@ -1409,7 +1397,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
       ) : null}
 
       {/* ── 3-Tier Scope Navigator, Subtabs & Main Pane (hidden when environment has no workflow files) ── */}
-      {(wf.loading || view?.loaded || files.length > 0) ? (
+      {wf.loading || view?.loaded || files.length > 0 ? (
         <>
           <ScopeNavigator
             scope={scope}
@@ -1423,56 +1411,57 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
           />
 
           {/* ── Headings Section: Subtabs & Action Controls (Below Upload XML Section) ── */}
-      <div className="cr-subtabs-bar">
-        <div className="cr-subtabs-list" role="tablist">
-          {SUB_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeView === tab.id}
-              className={`cr-subtab-btn ${activeView === tab.id ? 'is-active' : ''}`}
-              onClick={() => setActiveView(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {/* RUN dropdown list (moved to the left of the action buttons) */}
-          {run && (
-            <div className="cr-run-switch-label">
-              <span>RUN</span>
-              <Select
-                value={String(currentRunId)}
-                onChange={(val) => handleSelectRun(val)}
-                width="310px"
-                className="cr-run-switch-select"
-                placeholder="Select run…"
-                options={[
-                  {
-                    value: 'current_workflow',
-                    label: `★ Current Workflow · ${view?.meta?.filename || 'batch.xml'}${run.isReadyState ? ' (Active)' : ''}`,
-                  },
-                  ...filteredRuns.map((r) => {
-                    const rid = String(r.id || r.run_id);
-                    const rstat = r.status || 'Unknown';
-                    const rstart = r.started_at || r.started;
-                    const labelPrefix = r.name && r.name !== 'EOD Batch Run' ? `${r.name} · ` : '';
-                    return {
-                      value: rid,
-                      label: `${labelPrefix}#${rid} · ${rstat} · ${formatRunOptionTime(rstart)}`,
-                    };
-                  }),
-                ]}
-              />
+          <div className="cr-subtabs-bar">
+            <div className="cr-subtabs-list" role="tablist">
+              {SUB_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeView === tab.id}
+                  className={`cr-subtab-btn ${activeView === tab.id ? 'is-active' : ''}`}
+                  onClick={() => setActiveView(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-          )}
 
-          {/* Action buttons (placed in the top right corner, aligned together) */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {/* {isRunActive && canExecute && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              {/* RUN dropdown list (moved to the left of the action buttons) */}
+              {run && (
+                <div className="cr-run-switch-label">
+                  <span>RUN</span>
+                  <Select
+                    value={String(currentRunId)}
+                    onChange={(val) => handleSelectRun(val)}
+                    width="310px"
+                    className="cr-run-switch-select"
+                    placeholder="Select run…"
+                    options={[
+                      {
+                        value: 'current_workflow',
+                        label: `★ Current Workflow · ${view?.meta?.filename || 'batch.xml'}${run.isReadyState ? ' (Active)' : ''}`,
+                      },
+                      ...filteredRuns.map((r) => {
+                        const rid = String(r.id || r.run_id);
+                        const rstat = r.status || 'Unknown';
+                        const rstart = r.started_at || r.started;
+                        const labelPrefix =
+                          r.name && r.name !== 'EOD Batch Run' ? `${r.name} · ` : '';
+                        return {
+                          value: rid,
+                          label: `${labelPrefix}#${rid} · ${rstat} · ${formatRunOptionTime(rstart)}`,
+                        };
+                      }),
+                    ]}
+                  />
+                </div>
+              )}
+
+              {/* Action buttons (placed in the top right corner, aligned together) */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {/* {isRunActive && canExecute && (
               <>
                 <button
                   type="button"
@@ -1497,253 +1486,253 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
               </>
             )} */}
 
-            {/* Unified contextual Run button: Run All Now (Whole XML) or Run Workflow (Workflow Folder); both open the Start Run wizard */}
-            <button
-              type="button"
-              className="cr-btn primary sm cr-btn-run-all"
-              data-native-tooltip="true"
-              disabled={busy || isRunningBatch || !canExecute || !view?.loaded}
-              onClick={openStartRunWizard}
-              title={
-                !canExecute
-                  ? 'You do not have permission to execute runs'
-                  : isRunningBatch
-                    ? 'A batch run is currently in progress'
-                    : !view?.loaded
-                      ? 'Upload a workflow XML file first'
+                {/* Unified contextual Run button: Run All Now (Whole XML) or Run Workflow (Workflow Folder); both open the Start Run wizard */}
+                <button
+                  type="button"
+                  className="cr-btn primary sm cr-btn-run-all"
+                  data-native-tooltip="true"
+                  disabled={busy || isRunningBatch || !canExecute || !view?.loaded}
+                  onClick={openStartRunWizard}
+                  title={
+                    !canExecute
+                      ? 'You do not have permission to execute runs'
+                      : isRunningBatch
+                        ? 'A batch run is currently in progress'
+                        : !view?.loaded
+                          ? 'Upload a workflow XML file first'
+                          : scope.type === 'workflow' && scope.folder
+                            ? `Choose the timing and run workflow "${scope.folder}"`
+                            : 'Choose the timing and run the whole XML'
+                  }
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    backgroundColor: '#006633',
+                    border: '1px solid #006633',
+                    color: '#ffffff',
+                    fontWeight: 600,
+                    borderRadius: '6px',
+                    padding: '5px 12px',
+                    cursor:
+                      busy || isRunningBatch || !canExecute || !view?.loaded
+                        ? 'not-allowed'
+                        : 'pointer',
+                    opacity: busy || isRunningBatch || !canExecute || !view?.loaded ? 0.6 : 1,
+                  }}
+                >
+                  {startingRun ? (
+                    <Loader2 size={13} className="cr-btn-spin" />
+                  ) : (
+                    <Play size={13} fill="currentColor" />
+                  )}
+                  <span>
+                    {startingRun
+                      ? 'Starting…'
                       : scope.type === 'workflow' && scope.folder
-                        ? `Choose the timing and run workflow "${scope.folder}"`
-                        : 'Choose the timing and run the whole XML'
-              }
+                        ? 'Run Workflow'
+                        : 'Run All Now'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Waiting for Server Slot Banner ── */}
+          {waitingForSlot && (
+            <div
+              className="cr-waiting-slot-banner"
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                backgroundColor: '#006633',
-                border: '1px solid #006633',
-                color: '#ffffff',
-                fontWeight: 600,
-                borderRadius: '6px',
-                padding: '5px 12px',
-                cursor:
-                  busy || isRunningBatch || !canExecute || !view?.loaded
-                    ? 'not-allowed'
-                    : 'pointer',
-                opacity: busy || isRunningBatch || !canExecute || !view?.loaded ? 0.6 : 1,
+                margin: '0 16px 12px 16px',
+                padding: '10px 14px',
+                backgroundColor: '#fffbeb',
+                border: '1px solid #fde68a',
+                borderRadius: '8px',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '10px',
+                color: '#92400e',
+                fontSize: '13px',
               }}
             >
-              {startingRun ? (
-                <Loader2 size={13} className="cr-btn-spin" />
+              <Clock size={16} style={{ color: '#d97706', marginTop: '2px', flexShrink: 0 }} />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 600, color: '#b45309', marginBottom: '2px' }}>
+                  Waiting for Target Server Slot
+                </div>
+                <div style={{ color: '#78350f', fontSize: '12px' }}>
+                  {waitingSlotMessage ||
+                    (serverCapacity?.primary_server
+                      ? `${serverCapacity.primary_server.target_name} is currently at capacity (${serverCapacity.primary_server.in_use}/${serverCapacity.primary_server.limit} active jobs). Jobs will start automatically as slots free up.`
+                      : 'Jobs are waiting for an available execution slot on the target server. They will resume automatically as soon as running jobs complete.')}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Active View Body ── */}
+          <main className="cr-main-pane">
+            {busy && !startingRun && (
+              <div className="cr-loading-overlay">
+                <span className="cr-spinner" />
+              </div>
+            )}
+            {switching ? (
+              <div className="cr-switch-skeleton">
+                <OverviewSkeleton label="Loading workflow file" canEdit={canEdit} />
+              </div>
+            ) : null}
+
+            {activeView === 'overview' &&
+              (scope.type === 'workflow' && scope.folder ? (
+                <WorkflowOverview
+                  env={env}
+                  folderName={scope.folder}
+                  run={filteredWorkflowRun}
+                  definition={enrichedDefinition}
+                  folders={run?.folders || view?.folders || []}
+                  onSelectJob={(jName) => {
+                    setSelectedJobName(jName);
+                    setIsDrawerOpen(true);
+                  }}
+                  onJobAction={handleJobAction}
+                  onPlayJob={requestPlay}
+                  onAddJob={() =>
+                    setJobModal({
+                      mode: 'add',
+                      job: null,
+                      folder: scope.folder,
+                    })
+                  }
+                  onEditJob={(j) =>
+                    setJobModal({
+                      mode: 'edit',
+                      job: j.name,
+                      folder: scope.folder,
+                    })
+                  }
+                  onDeleteJob={(j) =>
+                    setDel({
+                      kind: 'job',
+                      job: j.name,
+                      folder: scope.folder,
+                    })
+                  }
+                  canRun={canExecute}
+                  canEdit={canEdit}
+                  isLoading={isOverviewLoading}
+                />
               ) : (
-                <Play size={13} fill="currentColor" />
-              )}
-              <span>
-                {startingRun
-                  ? 'Starting…'
-                  : scope.type === 'workflow' && scope.folder
-                    ? 'Run Workflow'
-                    : 'Run All Now'}
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
+                <CockpitOverview
+                  isLoading={isOverviewLoading}
+                  run={run ? { ...run, status: isPaused ? 'Paused' : run.status } : null}
+                  definition={enrichedDefinition}
+                  folders={run?.folders || view?.folders || []}
+                  onSelectJob={(name) => {
+                    setSelectedJobName(name);
+                    setIsDrawerOpen(true);
+                  }}
+                  onPlayJob={requestPlay}
+                  onNavigateView={handleNavigateView}
+                  onStartRun={openStartRunWizard}
+                  onCancelRun={handleCancelRun}
+                  onJobAction={handleJobAction}
+                  onAddJob={() =>
+                    setJobModal({
+                      mode: 'add',
+                      job: null,
+                      folder: view?.folders?.[0]?.folder || 'EOD-CORE',
+                    })
+                  }
+                  onEditJob={(j) =>
+                    setJobModal({
+                      mode: 'edit',
+                      job: j.name,
+                      folder: j.folder || j.group || view?.folders?.[0]?.folder || 'EOD-CORE',
+                    })
+                  }
+                  onDeleteJob={(j) =>
+                    setDel({
+                      kind: 'job',
+                      job: j.name,
+                      folder: j.folder || j.group || view?.folders?.[0]?.folder || 'EOD-CORE',
+                    })
+                  }
+                  canRun={canExecute}
+                  canEdit={canEdit}
+                />
+              ))}
 
-      {/* ── Waiting for Server Slot Banner ── */}
-      {waitingForSlot && (
-        <div
-          className="cr-waiting-slot-banner"
-          style={{
-            margin: '0 16px 12px 16px',
-            padding: '10px 14px',
-            backgroundColor: '#fffbeb',
-            border: '1px solid #fde68a',
-            borderRadius: '8px',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '10px',
-            color: '#92400e',
-            fontSize: '13px',
-          }}
-        >
-          <Clock size={16} style={{ color: '#d97706', marginTop: '2px', flexShrink: 0 }} />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 600, color: '#b45309', marginBottom: '2px' }}>
-              Waiting for Target Server Slot
-            </div>
-            <div style={{ color: '#78350f', fontSize: '12px' }}>
-              {waitingSlotMessage ||
-                (serverCapacity?.primary_server
-                  ? `${serverCapacity.primary_server.target_name} is currently at capacity (${serverCapacity.primary_server.in_use}/${serverCapacity.primary_server.limit} active jobs). Jobs will start automatically as slots free up.`
-                  : 'Jobs are waiting for an available execution slot on the target server. They will resume automatically as soon as running jobs complete.')}
-            </div>
-          </div>
-        </div>
-      )}
+            {activeView === 'flow' && (
+              <CockpitFlow
+                definition={enrichedDefinition}
+                run={run ? { ...run, status: isPaused ? 'Paused' : run.status } : null}
+                selectedJob={selectedJobName}
+                onSelectJob={(name) => {
+                  setSelectedJobName(name);
+                }}
+                onOpenDrawer={(name) => {
+                  setSelectedJobName(name);
+                  setIsDrawerOpen(true);
+                }}
+                onCancelRun={handleCancelRun}
+                isPaused={isPaused}
+                onTogglePause={handleTogglePause}
+                folders={run?.folders || view?.folders || []}
+                scope={scope}
+                onScopeChange={setScope}
+                stats={stats}
+                errors={view?.errors}
+                onPlayJob={requestPlay}
+                playBusyId={playingJob}
+                playBlockedReason={playBlockedReason}
+              />
+            )}
 
-      {/* ── Active View Body ── */}
-      <main className="cr-main-pane">
-        {busy && !startingRun && (
-          <div className="cr-loading-overlay">
-            <span className="cr-spinner" />
-          </div>
-        )}
-        {switching ? (
-          <div className="cr-switch-skeleton">
-            <OverviewSkeleton label="Loading workflow file" canEdit={canEdit} />
-          </div>
-        ) : null}
+            {activeView === 'timeline' && (
+              <CockpitTimeline
+                run={
+                  scope.type === 'workflow'
+                    ? filteredWorkflowRun
+                    : run
+                      ? { ...run, status: isPaused ? 'Paused' : run.status }
+                      : null
+                }
+                definition={enrichedDefinition}
+                selectedJob={selectedJobName}
+                onSelectJob={(name) => {
+                  setSelectedJobName(name);
+                  setIsDrawerOpen(true);
+                }}
+                latestRun={latestRunInfo}
+                onOpenRun={handleSelectRun}
+              />
+            )}
 
-        {activeView === 'overview' &&
-          (scope.type === 'workflow' && scope.folder ? (
-            <WorkflowOverview
-              env={env}
-              folderName={scope.folder}
-              run={filteredWorkflowRun}
-              definition={enrichedDefinition}
-              folders={run?.folders || view?.folders || []}
-              onSelectJob={(jName) => {
-                setSelectedJobName(jName);
-                setIsDrawerOpen(true);
-              }}
-              onJobAction={handleJobAction}
-              onPlayJob={requestPlay}
-              onAddJob={() =>
-                setJobModal({
-                  mode: 'add',
-                  job: null,
-                  folder: scope.folder,
-                })
-              }
-              onEditJob={(j) =>
-                setJobModal({
-                  mode: 'edit',
-                  job: j.name,
-                  folder: scope.folder,
-                })
-              }
-              onDeleteJob={(j) =>
-                setDel({
-                  kind: 'job',
-                  job: j.name,
-                  folder: scope.folder,
-                })
-              }
-              canRun={canExecute}
-              canEdit={canEdit}
-              isLoading={isOverviewLoading}
-            />
-          ) : (
-            <CockpitOverview
-              isLoading={isOverviewLoading}
-              run={run ? { ...run, status: isPaused ? 'Paused' : run.status } : null}
-              definition={enrichedDefinition}
-              folders={run?.folders || view?.folders || []}
-              onSelectJob={(name) => {
-                setSelectedJobName(name);
-                setIsDrawerOpen(true);
-              }}
-              onPlayJob={requestPlay}
-              onNavigateView={handleNavigateView}
-              onStartRun={openStartRunWizard}
-              onCancelRun={handleCancelRun}
-              onJobAction={handleJobAction}
-              onAddJob={() =>
-                setJobModal({
-                  mode: 'add',
-                  job: null,
-                  folder: view?.folders?.[0]?.folder || 'EOD-CORE',
-                })
-              }
-              onEditJob={(j) =>
-                setJobModal({
-                  mode: 'edit',
-                  job: j.name,
-                  folder: j.folder || j.group || view?.folders?.[0]?.folder || 'EOD-CORE',
-                })
-              }
-              onDeleteJob={(j) =>
-                setDel({
-                  kind: 'job',
-                  job: j.name,
-                  folder: j.folder || j.group || view?.folders?.[0]?.folder || 'EOD-CORE',
-                })
-              }
-              canRun={canExecute}
-              canEdit={canEdit}
-            />
-          ))}
-
-        {activeView === 'flow' && (
-          <CockpitFlow
-            definition={enrichedDefinition}
-            run={run ? { ...run, status: isPaused ? 'Paused' : run.status } : null}
-            selectedJob={selectedJobName}
-            onSelectJob={(name) => {
-              setSelectedJobName(name);
-            }}
-            onOpenDrawer={(name) => {
-              setSelectedJobName(name);
-              setIsDrawerOpen(true);
-            }}
-            onCancelRun={handleCancelRun}
-            isPaused={isPaused}
-            onTogglePause={handleTogglePause}
-            folders={run?.folders || view?.folders || []}
-            scope={scope}
-            onScopeChange={setScope}
-            stats={stats}
-            errors={view?.errors}
-            onPlayJob={requestPlay}
-            playBusyId={playingJob}
-            playBlockedReason={playBlockedReason}
-          />
-        )}
-
-        {activeView === 'timeline' && (
-          <CockpitTimeline
-            run={
-              scope.type === 'workflow'
-                ? filteredWorkflowRun
-                : run
-                  ? { ...run, status: isPaused ? 'Paused' : run.status }
-                  : null
-            }
-            definition={enrichedDefinition}
-            selectedJob={selectedJobName}
-            onSelectJob={(name) => {
-              setSelectedJobName(name);
-              setIsDrawerOpen(true);
-            }}
-            latestRun={latestRunInfo}
-            onOpenRun={handleSelectRun}
-          />
-        )}
-
-        {activeView === 'history' &&
-          (scope.type === 'workflow' && scope.folder ? (
-            <WorkflowHistoryTable
-              env={env}
-              folderName={scope.folder}
-              onSelectRun={(id) => {
-                handleSelectRun(id);
-                setActiveView('overview');
-              }}
-            />
-          ) : (
-            <CockpitHistory
-              isLoading={runsList.loading}
-              onRefresh={() => runsList.reload()}
-              runs={filteredRuns}
-              currentRunId={currentRunId}
-              env={env}
-              onSelectRun={(id) => {
-                handleSelectRun(id);
-                setActiveView('overview');
-              }}
-            />
-          ))}
-      </main>
+            {activeView === 'history' &&
+              (scope.type === 'workflow' && scope.folder ? (
+                <WorkflowHistoryTable
+                  env={env}
+                  folderName={scope.folder}
+                  onSelectRun={(id) => {
+                    handleSelectRun(id);
+                    setActiveView('overview');
+                  }}
+                />
+              ) : (
+                <CockpitHistory
+                  isLoading={runsList.loading}
+                  onRefresh={() => runsList.reload()}
+                  runs={filteredRuns}
+                  currentRunId={currentRunId}
+                  env={env}
+                  onSelectRun={(id) => {
+                    handleSelectRun(id);
+                    setActiveView('overview');
+                  }}
+                />
+              ))}
+          </main>
         </>
       ) : null}
 

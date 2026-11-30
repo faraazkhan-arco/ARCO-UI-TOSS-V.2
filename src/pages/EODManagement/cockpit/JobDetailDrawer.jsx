@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { CockpitIcon } from './IconSprite';
-import { getGroupColor } from './cockpitData';
+import { getGroupColor } from './groupColors';
 import { eodSchedulerService as svc, errorText } from '@services/eodSchedulerService';
 import { targetLabel, formatFullDateTime } from '../scheduler/schedulerModel';
 import { AdminModal } from '@components/ui/AdminModal/AdminModal';
