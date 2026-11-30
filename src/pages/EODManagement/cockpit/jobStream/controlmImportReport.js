@@ -1,10 +1,11 @@
-/**
- * Pure import-report analysis for Control-M XML uploads (C4).
- * Produces per-folder counts, supported/partial/unsupported capability lists,
- * and findings with affected jobs. Approval is blocked while any unsupported finding exists.
- */
-
-const SUPPORTED_TASKTYPES = new Set(['COMMAND', 'DUMMY', 'SMART TABLE', 'FOLDER', 'SMART_FOLDER', 'SUB-TABLE']);
+const SUPPORTED_TASKTYPES = new Set([
+  'COMMAND',
+  'DUMMY',
+  'SMART TABLE',
+  'FOLDER',
+  'SMART_FOLDER',
+  'SUB-TABLE',
+]);
 const ADD_SIGNS = new Set(['ADD', '+', '']);
 
 const normalizeTime = (hhmm) => {
@@ -22,10 +23,6 @@ const isCrossMidnight = (fromTime, toTime) => {
   return fromMin !== null && toMin !== null && fromMin > toMin;
 };
 
-/**
- * Detect strongly connected / cyclic dependencies among parsed jobs using DFS.
- * Returns array of job names participating in a cycle.
- */
 function findCyclicDependencies(jobs) {
   const producers = new Map();
   for (const j of jobs) {
@@ -46,7 +43,7 @@ function findCyclicDependencies(jobs) {
     }
   }
 
-  const state = new Map(); // 0/undefined = unvisited, 1 = visiting, 2 = done
+  const state = new Map();
   const inCycle = new Set();
   const stack = [];
 
@@ -74,15 +71,12 @@ function findCyclicDependencies(jobs) {
   return [...inCycle];
 }
 
-/**
- * Analyze a parsed Control-M export (from `parseControlMJobs`) and optional backend workflow view.
- */
 export function analyzeControlMImport(parsedData, backendView = null) {
   const allJobs = parsedData?.jobs || [];
   const executableJobs = allJobs.filter((j) => !j.isFolder);
   const findings = [];
 
-  const jobSeverity = new Map(); // jobName -> 'unsupported' | 'partial' | 'supported'
+  const jobSeverity = new Map();
   const markJob = (jobName, sev) => {
     const prev = jobSeverity.get(jobName);
     if (prev === 'unsupported') return;
@@ -94,7 +88,6 @@ export function analyzeControlMImport(parsedData, backendView = null) {
   };
   for (const j of executableJobs) markJob(j.name, 'supported');
 
-  // 1. Duplicate JOBNAME (unsupported / blocking)
   const nameCounts = new Map();
   for (const j of executableJobs) {
     nameCounts.set(j.name, (nameCounts.get(j.name) || 0) + 1);
@@ -107,12 +100,12 @@ export function analyzeControlMImport(parsedData, backendView = null) {
       severity: 'unsupported',
       code: 'DUPLICATE_JOBNAME',
       title: 'Duplicate JOBNAME detected',
-      description: 'Each job in a Control-M import must have a unique JOBNAME for deterministic scheduling and dependency tracking.',
+      description:
+        'Each job in a Control-M import must have a unique JOBNAME for deterministic scheduling and dependency tracking.',
       affectedJobs: duplicateNames,
     });
   }
 
-  // 2. Dependency cycles (unsupported / blocking)
   const cycleJobs = findCyclicDependencies(executableJobs);
   if (cycleJobs.length > 0) {
     for (const n of cycleJobs) markJob(n, 'unsupported');
@@ -121,12 +114,12 @@ export function analyzeControlMImport(parsedData, backendView = null) {
       severity: 'unsupported',
       code: 'DEPENDENCY_CYCLE',
       title: 'Circular dependency detected',
-      description: 'Jobs form a dependency cycle and cannot be topologically ordered for execution.',
+      description:
+        'Jobs form a dependency cycle and cannot be topologically ordered for execution.',
       affectedJobs: cycleJobs,
     });
   }
 
-  // 3. Unsupported TASKTYPE (unsupported / blocking)
   const unsupportedTypeJobs = executableJobs.filter(
     (j) => j.tasktype && !SUPPORTED_TASKTYPES.has(String(j.tasktype).trim().toUpperCase()),
   );
@@ -144,9 +137,11 @@ export function analyzeControlMImport(parsedData, backendView = null) {
     });
   }
 
-  // 4. Missing CMDLINE on Command jobs (unsupported / blocking)
   const missingCmdJobs = executableJobs.filter(
-    (j) => String(j.tasktype || 'Command').trim().toUpperCase() === 'COMMAND' && !String(j.cmd || '').trim(),
+    (j) =>
+      String(j.tasktype || 'Command')
+        .trim()
+        .toUpperCase() === 'COMMAND' && !String(j.cmd || '').trim(),
   );
   if (missingCmdJobs.length > 0) {
     for (const j of missingCmdJobs) markJob(j.name, 'unsupported');
@@ -160,9 +155,7 @@ export function analyzeControlMImport(parsedData, backendView = null) {
     });
   }
 
-  // 5. Backend blocking errors if present
   if (backendView?.errors?.length > 0) {
-    // the same problem reported for many jobs ("F/JOB1: cannot be dispatched ...") becomes one finding listing those jobs
     const groups = new Map();
     for (const raw of backendView.errors) {
       const text = String(raw);
@@ -173,7 +166,7 @@ export function analyzeControlMImport(parsedData, backendView = null) {
       if (who) g.jobs.push(who.split('/').pop());
       groups.set(what, g);
     }
-    // known server codes: who has to fix them, what to do, and where to go; everything else is shown without advice
+
     const KNOWN = {
       RUN_AS_UNSUPPORTED: {
         fixIn: 'xml',
@@ -203,7 +196,6 @@ export function analyzeControlMImport(parsedData, backendView = null) {
     }
   }
 
-  // 6. Missing external conditions (partial / warning)
   const producedConds = new Set();
   for (const j of allJobs) {
     for (const c of j.outConditions || []) {
@@ -222,12 +214,12 @@ export function analyzeControlMImport(parsedData, backendView = null) {
       severity: 'partial',
       code: 'MISSING_EXTERNAL_CONDITION',
       title: 'External in-conditions not produced in this XML',
-      description: 'These jobs wait on IN/INCOND conditions that have no matching OUTCOND/DOCOND producer in the uploaded file.',
+      description:
+        'These jobs wait on IN/INCOND conditions that have no matching OUTCOND/DOCOND producer in the uploaded file.',
       affectedJobs: externalCondJobs.map((j) => j.name),
     });
   }
 
-  // 7. Cross-midnight time windows (partial / warning)
   const crossMidnightJobs = executableJobs.filter((j) => isCrossMidnight(j.fromTime, j.toTime));
   if (crossMidnightJobs.length > 0) {
     for (const j of crossMidnightJobs) markJob(j.name, 'partial');
@@ -236,12 +228,12 @@ export function analyzeControlMImport(parsedData, backendView = null) {
       severity: 'partial',
       code: 'CROSS_MIDNIGHT_WINDOW',
       title: 'Cross-midnight execution window',
-      description: 'FROM_TIME is later than TO_TIME; verify next-day rollover behavior in Schedule settings.',
+      description:
+        'FROM_TIME is later than TO_TIME; verify next-day rollover behavior in Schedule settings.',
       affectedJobs: crossMidnightJobs.map((j) => j.name),
     });
   }
 
-  // 8. Cyclic jobs (partial / warning)
   const cyclicJobs = executableJobs.filter((j) => j.cyclic);
   if (cyclicJobs.length > 0) {
     for (const j of cyclicJobs) markJob(j.name, 'partial');
@@ -250,12 +242,12 @@ export function analyzeControlMImport(parsedData, backendView = null) {
       severity: 'partial',
       code: 'CYCLIC_JOB',
       title: 'Cyclic job cadence requires review',
-      description: 'CYCLIC="1" metadata is imported; confirm recurrence interval in the Schedule tab.',
+      description:
+        'CYCLIC="1" metadata is imported; confirm recurrence interval in the Schedule tab.',
       affectedJobs: cyclicJobs.map((j) => j.name),
     });
   }
 
-  // Per-folder counts
   const folderMap = new Map();
   for (const j of executableJobs) {
     const fName = j.folder || parsedData?.tableName || 'DEFAULT';
@@ -282,11 +274,21 @@ export function analyzeControlMImport(parsedData, backendView = null) {
 
   const folders = [...folderMap.values()].sort((a, b) => a.folder.localeCompare(b.folder));
 
-  // Supported / Partial / Unsupported capability lists
   const supportedList = [
-    { label: 'Command & Dummy jobs', count: executableJobs.filter((j) => ['COMMAND', 'DUMMY'].includes(String(j.tasktype || 'Command').toUpperCase())).length },
+    {
+      label: 'Command & Dummy jobs',
+      count: executableJobs.filter((j) =>
+        ['COMMAND', 'DUMMY'].includes(String(j.tasktype || 'Command').toUpperCase()),
+      ).length,
+    },
     { label: 'Folder & SMART Table hierarchy', count: folders.length },
-    { label: 'IN/OUT condition dependencies', count: executableJobs.reduce((acc, j) => acc + (j.inConditions?.length || 0) + (j.outConditions?.length || 0), 0) },
+    {
+      label: 'IN/OUT condition dependencies',
+      count: executableJobs.reduce(
+        (acc, j) => acc + (j.inConditions?.length || 0) + (j.outConditions?.length || 0),
+        0,
+      ),
+    },
   ].filter((x) => x.count > 0);
 
   const partialList = findings

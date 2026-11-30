@@ -6,7 +6,7 @@ import { Button } from '@components/ui/Button/Button';
  * Shows what is done, what is next, and one button for the next step.
  *
  * props: uploaded, serversReady, approved (booleans), unmapped (NODEIDs still without a server), hasTargets,
- *        canUpload, uploading, onUpload, onReview, onConnect
+ *        onReview, onConnect
  */
 export function SetupProgress({
   uploaded,
@@ -14,9 +14,6 @@ export function SetupProgress({
   approved,
   unmapped = 0,
   hasTargets = true,
-  canUpload = false,
-  uploading = false,
-  onUpload,
   onReview,
   onConnect,
 }) {
@@ -31,11 +28,8 @@ export function SetupProgress({
   let hint = 'Upload a Control-M XML file to start.';
   let action = null;
   if (!uploaded) {
-    action = canUpload ? (
-      <Button variant="primary" size="sm" leadingIcon={Upload} isLoading={uploading} onClick={onUpload}>
-        Upload XML
-      </Button>
-    ) : null;
+    // the Upload XML button of the file card above is the only one: no second button here
+    action = null;
   } else if (!serversReady) {
     hint = hasTargets
       ? `${unmapped} NODEID${unmapped === 1 ? '' : 's'} still need a target server.`

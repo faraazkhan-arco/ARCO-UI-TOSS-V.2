@@ -1290,15 +1290,17 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
               />
             </div>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            leadingIcon={FileText}
-            className="cr-files-btn"
-            onClick={() => setFilesOpen(true)}
-          >
-            Files ({files.length})
-          </Button>
+          {files.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              leadingIcon={FileText}
+              className="cr-files-btn"
+              onClick={() => setFilesOpen(true)}
+            >
+              Files ({files.length})
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -1357,9 +1359,6 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
           approved={Boolean(view?.approved)}
           unmapped={setupUnmapped}
           hasTargets={setupTargets.length > 0}
-          canUpload={canUpload}
-          uploading={busy}
-          onUpload={() => fileInputRef.current?.click()}
           onReview={openCurrentImportReport}
           onConnect={() => onNavigateSection?.('targets')}
         />

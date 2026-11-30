@@ -1,15 +1,3 @@
-/**
- * Demo Control-M XML fixtures for POC verification and automated tests (S2-42).
- * Covers:
- *  - A -> (B || C) -> D fork-join
- *  - AC-03 timed chain
- *  - Cross-midnight execution window
- *  - Missing external condition
- *  - Dependency cycle
- *  - Duplicate JOBNAME
- *  - Malformed and malicious (XXE) XML
- */
-
 export const FORK_JOIN_XML = `<DEFTABLE>
   <TABLE DATACENTER="EM_POC" TABLE_NAME="POC_FORK_JOIN">
     <SMART_FOLDER FOLDER_NAME="EOD_FORK_JOIN">
@@ -121,12 +109,60 @@ export const MALICIOUS_XXE_XML = `<?xml version="1.0" encoding="UTF-8"?>
 </DEFTABLE>`;
 
 export const CONTROLM_DEMO_FIXTURES = [
-  { id: 'fork-join', label: 'A → (B ‖ C) → D', xml: FORK_JOIN_XML, expectValid: true, expectUnsupported: false },
-  { id: 'ac03-timed-chain', label: 'AC-03 Timed Chain', xml: AC03_TIMED_CHAIN_XML, expectValid: true, expectUnsupported: false },
-  { id: 'cross-midnight', label: 'Cross-Midnight Window', xml: CROSS_MIDNIGHT_XML, expectValid: true, expectUnsupported: false },
-  { id: 'missing-external-condition', label: 'Missing External Condition', xml: MISSING_EXTERNAL_CONDITION_XML, expectValid: true, expectUnsupported: false },
-  { id: 'cycle', label: 'Dependency Cycle', xml: CYCLE_XML, expectValid: true, expectUnsupported: true },
-  { id: 'duplicate-jobname', label: 'Duplicate JOBNAME', xml: DUPLICATE_JOBNAME_XML, expectValid: true, expectUnsupported: true },
-  { id: 'malformed-xml', label: 'Malformed XML', xml: MALFORMED_XML, expectValid: false, expectUnsupported: true },
-  { id: 'malicious-xxe-xml', label: 'Malicious XXE XML', xml: MALICIOUS_XXE_XML, expectValid: false, expectUnsupported: true },
+  {
+    id: 'fork-join',
+    label: 'A → (B ‖ C) → D',
+    xml: FORK_JOIN_XML,
+    expectValid: true,
+    expectUnsupported: false,
+  },
+  {
+    id: 'ac03-timed-chain',
+    label: 'AC-03 Timed Chain',
+    xml: AC03_TIMED_CHAIN_XML,
+    expectValid: true,
+    expectUnsupported: false,
+  },
+  {
+    id: 'cross-midnight',
+    label: 'Cross-Midnight Window',
+    xml: CROSS_MIDNIGHT_XML,
+    expectValid: true,
+    expectUnsupported: false,
+  },
+  {
+    id: 'missing-external-condition',
+    label: 'Missing External Condition',
+    xml: MISSING_EXTERNAL_CONDITION_XML,
+    expectValid: true,
+    expectUnsupported: false,
+  },
+  {
+    id: 'cycle',
+    label: 'Dependency Cycle',
+    xml: CYCLE_XML,
+    expectValid: true,
+    expectUnsupported: true,
+  },
+  {
+    id: 'duplicate-jobname',
+    label: 'Duplicate JOBNAME',
+    xml: DUPLICATE_JOBNAME_XML,
+    expectValid: true,
+    expectUnsupported: true,
+  },
+  {
+    id: 'malformed-xml',
+    label: 'Malformed XML',
+    xml: MALFORMED_XML,
+    expectValid: false,
+    expectUnsupported: true,
+  },
+  {
+    id: 'malicious-xxe-xml',
+    label: 'Malicious XXE XML',
+    xml: MALICIOUS_XXE_XML,
+    expectValid: false,
+    expectUnsupported: true,
+  },
 ];
