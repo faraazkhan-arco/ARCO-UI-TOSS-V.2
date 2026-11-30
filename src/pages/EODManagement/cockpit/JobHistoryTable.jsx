@@ -3,6 +3,7 @@ import { FileText, RefreshCw } from 'lucide-react';
 import { eodSchedulerService as svc } from '@services/eodSchedulerService';
 import { formatFullDateTime } from '../scheduler/schedulerModel';
 
+import { jobBucket } from './cockpitUtils';
 export function JobHistoryTable({ env, jobName, onOpenLog }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -71,7 +72,7 @@ export function JobHistoryTable({ env, jobName, onOpenLog }) {
             <tbody>
               {history.map((h, idx) => {
                 const status = h.status || 'Unknown';
-                const isFail = ['FAILED', 'ERROR', 'NOTOK'].includes(status.toUpperCase());
+                const isFail = jobBucket(status) === 'failed';
                 return (
                   <tr key={idx}>
                     <td>

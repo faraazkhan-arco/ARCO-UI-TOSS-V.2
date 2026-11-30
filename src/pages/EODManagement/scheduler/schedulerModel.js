@@ -206,19 +206,30 @@ export function cockpitNodeStates(jobs) {
     switch (String(status || '').toLowerCase()) {
       case 'done':
       case 'success':
+      case 'succeeded':
         return { label: 'Success', tone: 'good' };
       case 'running':
+      case 'active':
         return { label: 'Running', tone: 'run' };
       case 'failed':
       case 'killed':
         return { label: 'Failed', tone: 'bad' };
       case 'on hold':
         return { label: 'On hold', tone: 'wait' };
+      case 'planned':
+        return { label: 'Planned', tone: 'idle' };
       case 'waiting':
       case 'queued':
+      case 'ready':
         return { label: 'Pending', tone: 'wait' };
       case 'skipped':
+      case 'excluded':
+      case 'bypassed':
+      case 'cancelled':
+      case 'canceled':
         return { label: 'Skipped', tone: 'off' };
+      case 'unknown':
+        return { label: 'Unknown', tone: 'idle' };
       default:
         return null;
     }

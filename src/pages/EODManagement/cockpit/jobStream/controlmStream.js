@@ -40,7 +40,11 @@ function ancestorPath(el) {
 /** Read every JOB of a Control-M export into plain objects. Throws a readable Error when the file is unusable. */
 export function parseControlMJobs(xmlText, DomParser = globalThis.DOMParser, Serializer = globalThis.XMLSerializer) {
   if (!DomParser) throw new Error('XML parsing is not available in this environment.');
-  const doc = new DomParser().parseFromString(xmlText, 'text/xml');
+  const raw = String(xmlText ?? '');
+  if (/<!\s*(DOCTYPE|ENTITY)\b/i.test(raw)) {
+    throw new Error('Unsafe XML construct detected (DOCTYPE/ENTITY declarations are not allowed).');
+  }
+  const doc = new DomParser().parseFromString(raw, 'text/xml');
   if (doc.getElementsByTagName('parsererror').length) {
     throw new Error('This file is not valid XML. Check that it is a Control-M definitions export.');
   }
@@ -87,12 +91,14 @@ export function parseControlMJobs(xmlText, DomParser = globalThis.DOMParser, Ser
       folderPath,
       folder: folderPath.join('.'),
       nodeid: attr(el, 'NODEID'),
-      priority: attr(el, 'PRIORITY') || '1',
+      priority: attr(el, 'PRIORITY'),
       critical: attr(el, 'CRITICAL') === '1',
       cyclic: attr(el, 'CYCLIC') === '1',
       runAs: attr(el, 'RUN_AS'),
       cmd: attr(el, 'CMDLINE') || attr(el, 'FILE_NAME'),
       description: attr(el, 'DESCRIPTION'),
+      fromTime: attr(el, 'FROM_TIME') || attr(el, 'TIMEFROM'),
+      toTime: attr(el, 'TO_TIME') || attr(el, 'TIMETO'),
       inConditions,
       outConditions,
       rawXml: serializer ? serializer.serializeToString(el) : '',

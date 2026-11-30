@@ -8,6 +8,13 @@ import { Button } from '@components/ui/Button/Button';
 import { useToast } from '@hooks/useToast';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 
+import { jobBucket, normalizeJobState } from './cockpitUtils';
+// the class of a status badge: done, failed, running, on-hold, waiting or skipped
+const badgeClass = (status) => {
+  const b = jobBucket(status);
+  return b === 'hold' ? 'on-hold' : b;
+};
+
 export function JobDetailDrawer({
   jobName,
   job,
@@ -16,6 +23,7 @@ export function JobDetailDrawer({
   runId,
   onClose,
   onJobAction,
+  canRun = false,
   onFocusScope,
 }) {
   const toast = useToast();
@@ -122,12 +130,10 @@ export function JobDetailDrawer({
       }
     }
 
-    const COMPLETED_STATUSES = new Set(['DONE', 'SUCCESS', 'FINISHED', 'OK', 'COMPLETE', 'COMPLETED']);
-
     return Array.from(predSet).map((pName) => {
       const pJob = jobsMap.get(pName);
       const pStatus = pJob?.status || 'Waiting';
-      const isComplete = COMPLETED_STATUSES.has(String(pStatus).trim().toUpperCase());
+      const isComplete = jobBucket(pStatus) === 'done';
       return {
         name: pName,
         status: pStatus,
@@ -147,7 +153,7 @@ export function JobDetailDrawer({
 
   const status = job?.status || 'Waiting';
   const group = job?.group || job?.folder || 'EOD-CORE';
-  const isRunning = status === 'Running';
+  const isRunning = jobBucket(status) === 'running';
 
   const handleAction = async (action) => {
     setActionBusy(true);
@@ -255,7 +261,6 @@ export function JobDetailDrawer({
                 type="button"
                 className="cr-drawer-close"
                 onClick={onClose}
-                title="Close drawer"
                 aria-label="Close drawer"
               >
                 <CockpitIcon name="i-x" className="sm" />
@@ -265,8 +270,8 @@ export function JobDetailDrawer({
 
           <div className="cr-drawer-meta-strip">
             <div className="cr-dms-left">
-              <span className={`cr-status-badge ${status.toLowerCase().replace(/\s+/g, '-')}`}>
-                {status}
+              <span className={`cr-status-badge ${badgeClass(status)}`}>
+                {normalizeJobState(status).label}
               </span>
               <span className="cr-drawer-group-chip" style={{ borderLeftColor: getGroupColor(group) }}>
                 {group}
@@ -275,8 +280,12 @@ export function JobDetailDrawer({
                 type="button"
                 className="cr-drawer-rerun-btn"
                 onClick={handleRerunClick}
-                disabled={actionBusy}
-                title="Rerun this job (validates and checks all predecessors first)"
+                disabled={actionBusy || !canRun}
+                title={
+                  canRun
+                    ? 'Rerun this job (validates and checks all predecessors first)'
+                    : 'You do not have permission to rerun jobs'
+                }
               >
                 <CockpitIcon name="i-refresh" className="xs" />
                 <span>Rerun</span>
@@ -491,8 +500,8 @@ export function JobDetailDrawer({
                     <td className="cr-pred-job-name">{p.name}</td>
                     <td>{p.group}</td>
                     <td>
-                      <span className={`cr-status-badge ${p.status.toLowerCase().replace(/\s+/g, '-')}`}>
-                        {p.status}
+                      <span className={`cr-status-badge ${badgeClass(p.status)}`}>
+                        {normalizeJobState(p.status).label}
                       </span>
                     </td>
                     <td>

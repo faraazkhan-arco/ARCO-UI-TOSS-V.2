@@ -1,6 +1,7 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { Clock, FileText, Loader2, Play, RefreshCw, Server, Upload, User } from 'lucide-react';
 import { Button } from '@components/ui/Button/Button';
+import Select from '@components/forms/Select/Select';
 import { IconSprite, CockpitIcon } from './IconSprite';
 import { CockpitOverview } from './CockpitOverview';
 import { CockpitFlow } from './CockpitFlow';
@@ -8,6 +9,8 @@ import { CockpitTimeline } from './CockpitTimeline';
 import { CockpitHistory } from './CockpitHistory';
 import { JobDetailDrawer } from './JobDetailDrawer';
 import { ScopeNavigator } from './ScopeNavigator';
+import { SetupProgress } from './SetupProgress';
+import { OverviewSkeleton } from './OverviewSkeleton';
 import { WorkflowOverview } from './WorkflowOverview';
 import { WorkflowHistoryTable } from './WorkflowHistoryTable';
 import { StartRunModal } from './StartRunModal';
@@ -30,6 +33,11 @@ import {
 } from '../scheduler/scheduleSpec';
 
 import { WorkflowReviewModal } from './jobStream/WorkflowReviewModal';
+import { ServerMappingSection } from './jobStream/ServerMappingSection';
+import { ImportReportModal } from './jobStream/ImportReportModal';
+import { parseControlMJobs } from './jobStream/controlmStream';
+import { analyzeControlMImport } from './jobStream/controlmImportReport';
+import { checkExecutionPreflight, jobBucket, resolveCurrentRunId } from './cockpitUtils';
 import '../scheduler/components/WorkflowPanel.css';
 import './Cockpit.css';
 
@@ -76,6 +84,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const fileInputRef = useRef(null);
   const [startingRun, setStartingRun] = useState(false); // the Run button's own loading state
   const [previewFile, setPreviewFile] = useState(null); // the XML being reviewed before it is imported
+  const [importReportState, setImportReportState] = useState(null); // post-upload import report (S2-41)
   const lastActiveRunIdRef = useRef(null);
   const lastFocusedRunIdRef = useRef(null);
 
@@ -89,6 +98,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const [playJob, setPlayJob] = useState(null); // the job waiting for confirmation: { name, folder }
   const [playingJob, setPlayingJob] = useState(''); // the job whose chain is being started (blocks a second click)
   const [reviewed, setReviewed] = useState(false);
+  const [switching, setSwitching] = useState(false); // another workflow file is being made active: the main pane shows a skeleton
   const [busy, setBusy] = useState(false);
   const [flowFolder, setFlowFolder] = useState(null);
 
@@ -105,6 +115,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     setScope({ type: 'xml', folder: null });
     lastActiveRunIdRef.current = null;
     lastFocusedRunIdRef.current = null;
+    alignedFocusRef.current = '';
   }, [env]);
 
   const handleNavigateView = (view, folder = null) => {
@@ -123,6 +134,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const canUpload = hasPermission('EOD_SCHEDULER_UPLOAD');
   const canEdit = hasPermission('EOD_SCHEDULER_SETTINGS');
   const canExecute = hasPermission('EOD_SCHEDULER_EXECUTE');
+  const canApprove = hasPermission('EOD_SCHEDULER_APPROVE');
 
   // Load real resources from backend
   const [tick, setTick] = useState(0);
@@ -155,6 +167,25 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     });
   }, [runsList.data, env]);
 
+  // A newly created environment (no run yet, nothing approved): shows the first-run checklist and asks for the target servers
+  // inside the import report. Environments that already ran or were approved are not touched.
+  const isNewEnvSetup = !runsList.loading && !wf.loading && runs.length === 0 && !view?.approved;
+  const setup = useResource(
+    () => (env && isNewEnvSetup ? svc.listTargets(env) : Promise.resolve(null)),
+    [env, isNewEnvSetup, view?.meta?.filename],
+  );
+  const setupTargets = setup.data?.targets ?? [];
+  const setupNodeids = setup.data?.workflow_nodeids ?? [];
+  const setupUnmapped = setupNodeids.filter((n) => !n.mapped).length;
+  const mapNodeid = async (nodeid, targetId) => {
+    try {
+      await svc.setMapping(env, nodeid, targetId);
+      await Promise.all([setup.reload(true), wf.reload(true)]);
+    } catch (err) {
+      toast.error(errorText(err));
+    }
+  };
+
   // When focusRunId changes from parent (e.g. run triggered from any other tab), select it and switch to overview ONCE per focusRunId
   useEffect(() => {
     const fid = focusRunId && focusRunId !== 'current_workflow' ? String(focusRunId) : '';
@@ -166,11 +197,15 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   }, [focusRunId]);
 
   // Align workflow folder scope once the focused run is loaded in runsList (without re-forcing activeView)
+  // Only once per focused run: `runs` is a new list at every refresh, and aligning each time put the page back on the Workflow
+  // scope right after the user chose Whole XML File.
+  const alignedFocusRef = useRef('');
   useEffect(() => {
     const fid = focusRunId && focusRunId !== 'current_workflow' ? String(focusRunId) : '';
-    if (fid) {
+    if (fid && alignedFocusRef.current !== fid) {
       const matchingRun = runs.find((r) => String(r.id || r.run_id) === fid);
       if (matchingRun?.folder) {
+        alignedFocusRef.current = fid;
         setScope((prev) => (prev.folder ? prev : { type: 'workflow', folder: matchingRun.folder }));
       }
     }
@@ -220,40 +255,43 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const freshRun = useMemo(() => findFreshRun(runs, Date.now()), [runs, tick]);
 
   // Active running run ALWAYS takes top priority for currentRunId
-  const currentRunId = useMemo(() => {
-    if (activeRunningRun) {
-      return activeRunningRun.id || activeRunningRun.run_id || '';
-    }
-    if (selectedRunId && selectedRunId !== 'current_workflow') {
-      return selectedRunId;
-    }
-    if (freshRun) {
-      return freshRun.id || freshRun.run_id || '';
-    }
-    return selectedRunId || 'current_workflow';
-  }, [activeRunningRun, selectedRunId, freshRun]);
+  const currentRunId = useMemo(
+    () => resolveCurrentRunId({ activeRunningRun, selectedRunId, freshRun }),
+    [activeRunningRun, selectedRunId, freshRun],
+  );
 
   const filteredRuns = useMemo(() => {
     return runs.filter((r) => {
       if (!r) return false;
       const rid = String(r.id || r.run_id || '');
-      const rFolder = String(r.folder || '').trim().toUpperCase();
-      const rTargetJob = String(r.target_job || r.scope_job || '').trim().toUpperCase();
+      const rFolder = String(r.folder || '')
+        .trim()
+        .toUpperCase();
+      const rTargetJob = String(r.target_job || r.scope_job || '')
+        .trim()
+        .toUpperCase();
       const rScope = String(r.run_scope || '').toLowerCase();
 
       // If this run is actively running, fresh (started within 60s), or is currently selected/viewed,
       // keep it visible in filteredRuns so Cockpit can show it and the run picker keeps it
-      const isRunLive = ['RUNNING', 'PAUSED', 'QUEUED'].includes(String(r.status || '').toUpperCase());
+      const isRunLive = ['RUNNING', 'PAUSED', 'QUEUED'].includes(
+        String(r.status || '').toUpperCase(),
+      );
       const isCurrentSelected = String(currentRunId) === rid || String(selectedRunId) === rid;
       const startTs = new Date(r.started_at || r.started || 0).getTime();
-      const isRecentlyStarted = startTs > 0 && (Date.now() - startTs) <= 60000;
+      const isRecentlyStarted = startTs > 0 && Date.now() - startTs <= 60000;
       if (isRunLive || isCurrentSelected || isRecentlyStarted) {
         return true;
       }
 
       if (scope.type === 'xml') {
         // Must NOT be a targeted single-job run of a different XML
-        if (rTargetJob && jobToFolderMap.has(rTargetJob) && !allFolderNames.has(jobToFolderMap.get(rTargetJob))) return false;
+        if (
+          rTargetJob &&
+          jobToFolderMap.has(rTargetJob) &&
+          !allFolderNames.has(jobToFolderMap.get(rTargetJob))
+        )
+          return false;
         // Keep all XML batch runs and all runs belonging to this XML's sub-workflows
         if (rScope === 'batch' || rScope === 'xml' || (!rFolder && !rTargetJob)) return true;
         if (rFolder && allFolderNames.has(rFolder)) return true;
@@ -269,12 +307,22 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         // Targeted run of this specific workflow folder
         if (rFolder === targetF) return true;
         if (rid.toUpperCase().startsWith(`${targetF}-`)) return true;
-        if (String(r.name || '').toUpperCase().includes(targetF)) return true;
+        if (
+          String(r.name || '')
+            .toUpperCase()
+            .includes(targetF)
+        )
+          return true;
         // Targeted run of a job inside this folder
         if (rTargetJob && jobToFolderMap.get(rTargetJob) === targetF) return true;
         // Targeted run of a DIFFERENT specific workflow folder
         if (rFolder && allFolderNames.has(rFolder) && rFolder !== targetF) return false;
-        if (rTargetJob && jobToFolderMap.has(rTargetJob) && jobToFolderMap.get(rTargetJob) !== targetF) return false;
+        if (
+          rTargetJob &&
+          jobToFolderMap.has(rTargetJob) &&
+          jobToFolderMap.get(rTargetJob) !== targetF
+        )
+          return false;
         for (const kf of allFolderNames) {
           if (kf !== targetF && rid.toUpperCase().startsWith(`${kf}-`)) return false;
         }
@@ -285,7 +333,16 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
 
       return true;
     });
-  }, [runs, scope.type, scope.folder, allFolderNames, jobToFolderMap, currentRunId, selectedRunId, tick]);
+  }, [
+    runs,
+    scope.type,
+    scope.folder,
+    allFolderNames,
+    jobToFolderMap,
+    currentRunId,
+    selectedRunId,
+    tick,
+  ]);
 
   // Whenever any run is actively running, auto-select it immediately and automatically show current run overview ONCE when it becomes active
   useEffect(() => {
@@ -331,9 +388,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   // Synchronize selected run when scope changes
   useEffect(() => {
     if (selectedRunId && selectedRunId !== 'current_workflow') {
-      const matches = filteredRuns.some(
-        (r) => String(r.id || r.run_id) === String(selectedRunId),
-      );
+      const matches = filteredRuns.some((r) => String(r.id || r.run_id) === String(selectedRunId));
       if (!matches) {
         setSelectedRunId('current_workflow');
       }
@@ -344,7 +399,10 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   useEffect(() => {
     if (scope.type === 'workflow') {
       const available = Array.from(allFolderNames);
-      if (available.length > 0 && (!scope.folder || !allFolderNames.has(scope.folder.toUpperCase()))) {
+      if (
+        available.length > 0 &&
+        (!scope.folder || !allFolderNames.has(scope.folder.toUpperCase()))
+      ) {
         setScope((prev) => ({ ...prev, folder: available[0] }));
       }
     }
@@ -364,7 +422,10 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     runDetail.data?.status === 'Paused' || runDetail.data?.status === 'PAUSED';
   const isPaused = isRunPaused || isBackendPaused;
   const waitingForSlot = Boolean(
-    runDetail.data?.waiting_for_slot || (runDetail.data?.jobs || []).some((j) => (j.error_message || '').includes('waiting for a free slot'))
+    runDetail.data?.waiting_for_slot ||
+    (runDetail.data?.jobs || []).some((j) =>
+      (j.error_message || '').includes('waiting for a free slot'),
+    ),
   );
   const isRunActive = isRunningBatch || isPaused || waitingForSlot;
   const isOverviewLoading =
@@ -406,7 +467,11 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const shouldPollFast = anyRunLive || isRunActive || isNearScheduledFire || Boolean(freshRun);
   const smartPollMs = shouldPollFast ? FAST_POLL_MS : IDLE_POLL_MS;
   usePolling(() => runsList.reload(true), smartPollMs);
-  usePolling(() => runDetail.reload(true), FAST_POLL_MS, !isViewingCurrentWorkflow && (isRunActive || shouldPollFast));
+  usePolling(
+    () => runDetail.reload(true),
+    FAST_POLL_MS,
+    !isViewingCurrentWorkflow && (isRunActive || shouldPollFast),
+  );
   usePolling(() => schedules.reload(true), smartPollMs);
   usePolling(() => wf.reload(true), IDLE_POLL_MS, !busy);
 
@@ -420,15 +485,25 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     if (scope.type === 'workflow' && scope.folder) {
       const normF = String(scope.folder).trim().toUpperCase();
       const folderObj = (view?.folders || []).find(
-        (f) => String(f.folder || f.name || '').trim().toUpperCase() === normF,
+        (f) =>
+          String(f.folder || f.name || '')
+            .trim()
+            .toUpperCase() === normF,
       );
       const folderJobs =
         folderObj?.jobs ||
-        (view?.folders || []).flatMap((f) => f.jobs || []).filter(
-          (j) => String(j.folder || j.group || '').trim().toUpperCase() === normF,
-        );
+        (view?.folders || [])
+          .flatMap((f) => f.jobs || [])
+          .filter(
+            (j) =>
+              String(j.folder || j.group || '')
+                .trim()
+                .toUpperCase() === normF,
+          );
       const depCount = folderObj?.dependencies?.length || folderObj?.graph?.edges?.length || 0;
-      const timedCount = folderJobs.filter((j) => Boolean(j.schedule || (j.days && j.days !== 'ALL'))).length;
+      const timedCount = folderJobs.filter((j) =>
+        Boolean(j.schedule || (j.days && j.days !== 'ALL')),
+      ).length;
       const extCondCount = folderJobs.reduce((acc, j) => acc + (j.waits_for?.length || 0), 0);
       const warnCount = folderObj?.warnings?.length ?? 0;
       const errCount = folderObj?.errors?.length ?? 0;
@@ -547,17 +622,25 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     if (scope.type !== 'workflow' || !scope.folder) return run;
     const targetF = String(scope.folder).trim().toUpperCase();
     const folderJobs = (run.jobs || []).filter(
-      (j) => String(j.group || j.folder || '').trim().toUpperCase() === targetF,
+      (j) =>
+        String(j.group || j.folder || '')
+          .trim()
+          .toUpperCase() === targetF,
     );
-    let done = 0, failed = 0, running = 0, on_hold = 0, waiting = 0, skipped = 0, killed = 0;
+    let done = 0,
+      failed = 0,
+      running = 0,
+      on_hold = 0,
+      waiting = 0,
+      skipped = 0;
+    const killed = 0; // a killed job is a failed one (see jobBucket)
     for (const j of folderJobs) {
-      const st = String(j.status || '').toUpperCase();
-      if (['DONE', 'SUCCESS', 'FINISHED', 'OK'].includes(st)) done++;
-      else if (['FAILED', 'ERROR', 'NOTOK'].includes(st)) failed++;
-      else if (['RUNNING', 'ACTIVE', 'QUEUED'].includes(st)) running++;
-      else if (['ON HOLD', 'ON_HOLD', 'HOLD'].includes(st)) on_hold++;
-      else if (['SKIPPED', 'IGNORED'].includes(st)) skipped++;
-      else if (['KILLED', 'ABORTED', 'CANCELLED'].includes(st)) killed++;
+      const b = jobBucket(j);
+      if (b === 'done') done++;
+      else if (b === 'failed') failed++;
+      else if (b === 'running') running++;
+      else if (b === 'hold') on_hold++;
+      else if (b === 'skipped') skipped++;
       else waiting++;
     }
     const counts = {
@@ -578,8 +661,10 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   }, [run, scope.type, scope.folder]);
 
   // Server capacity and slot waiting info
-  const serverCapacity = run?.server_capacity || runDetail.data?.server_capacity || def.data?.server_capacity;
-  const waitingSlotMessage = run?.waiting_slot_message || runDetail.data?.waiting_slot_message || '';
+  const serverCapacity =
+    run?.server_capacity || runDetail.data?.server_capacity || def.data?.server_capacity;
+  const waitingSlotMessage =
+    run?.waiting_slot_message || runDetail.data?.waiting_slot_message || '';
   const waitingSlotJobs = run?.waiting_slot_jobs || runDetail.data?.waiting_slot_jobs || [];
 
   // Merged and enriched jobs with full predecessors/successors for cockpit operations
@@ -737,48 +822,39 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     setPreviewFile(file);
   };
 
-  /** Runs only after the XML was approved in the review dialog. This is the existing upload, unchanged. */
+  /** Runs only after the XML was reviewed in the preview + import report wizard. Upload never auto-approves (S2-40). */
   const importUploaded = async (file) => {
     const done = await guarded(() => svc.uploadWorkflow(env, file));
     if (done) {
+      setReviewed(false);
       if (done.uploaded?.active) {
         toast.success(`${file.name} uploaded and set as active workflow.`);
-        setReviewed(false);
         setSelectedJobName(null);
         setSelectedRunId('current_workflow');
       } else {
         toast.success(`${file.name} stored. Choose it in "Workflow file" to view and run it.`);
       }
-      const [updatedWf] = await Promise.all([wf.reload(true), def.reload(true), runsList.reload(true)]);
-      if (updatedWf?.approval?.digest && (!updatedWf?.errors || updatedWf.errors.length === 0)) {
-        try {
-          await svc.approve(env, updatedWf.approval.digest);
-          await wf.reload(true);
-        } catch {
-          // Ignore auto-approval errors if not ready
-        }
-      }
+      await Promise.all([wf.reload(true), def.reload(true), runsList.reload(true)]);
     }
     return Boolean(done);
   };
 
   const activate = async (file) => {
-    const done = await guarded(
-      () => svc.activateWorkflow(env, file.id),
-      `${file.filename} is now the active workflow.`,
-    );
-    if (done) {
-      setSelectedJobName(null);
-      setSelectedRunId('current_workflow');
-      const [updatedWf] = await Promise.all([wf.reload(true), def.reload(true), runsList.reload(true)]);
-      if (updatedWf?.approval?.digest && (!updatedWf?.errors || updatedWf.errors.length === 0)) {
-        try {
-          await svc.approve(env, updatedWf.approval.digest);
-          await wf.reload(true);
-        } catch {
-          // Ignore
-        }
+    // its own loading state (not `busy`), so the Upload XML button does not spin and the main pane shows a skeleton instead
+    setSwitching(true);
+    try {
+      const done = await svc.activateWorkflow(env, file.id);
+      toast.success(`${file.filename} is now the active workflow.`);
+      if (done) {
+        setReviewed(false);
+        setSelectedJobName(null);
+        setSelectedRunId('current_workflow');
+        await Promise.all([wf.reload(true), def.reload(true), runsList.reload(true)]);
       }
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setSwitching(false);
     }
   };
 
@@ -840,133 +916,60 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   };
 
   const handleApprove = async () => {
-    if (!view?.approval?.digest) return;
+    if (!view?.approval?.digest) return false;
     const done = await guarded(
       () => svc.approve(env, view.approval.digest),
       'Approved. Batch is now permitted to execute.',
     );
     if (done) {
       setReviewed(false);
-      wf.reload(true);
+      await wf.reload(true);
     }
+    return Boolean(done);
   };
 
+  const buildCurrentImportReport = () => {
+    const jobs = (view.folders || []).flatMap((f) =>
+      (f.jobs || []).map((j) => ({
+        id: `job__${f.folder}__${j.name}`,
+        name: j.name,
+        tasktype: j.tasktype || 'Command',
+        isFolder: false,
+        folderPath: [f.folder],
+        folder: f.folder,
+        nodeid: j.nodeid || '',
+        cyclic: Boolean(j.cyclic),
+        critical: Boolean(j.critical),
+        cmd: j.command || j.cmd || '',
+        fromTime: j.from_time || j.fromTime || '',
+        toTime: j.to_time || j.toTime || '',
+        inConditions: (j.waits_for || []).map((name) => ({ name, sign: 'ADD' })),
+        outConditions: (j.produces || []).map((name) => ({ name, sign: 'ADD', code: 'OK' })),
+      })),
+    );
+    const report = analyzeControlMImport({ tableName: view.meta?.filename || '', jobs }, view);
+    return { filename: view.meta?.filename || 'workflow.xml', report };
+  };
+
+  const openCurrentImportReport = () => {
+    if (!view?.loaded) return;
+    setImportReportState(buildCurrentImportReport());
+  };
+
+  // The open report follows the workflow review: after a server is mapped or a setting is changed and the review reloaded,
+  // the server errors in the report are the new ones, not the ones from when it was opened
+  useEffect(() => {
+    if (!view?.loaded) return;
+    setImportReportState((prev) => (prev ? buildCurrentImportReport() : prev));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
   const validateExecutionPreflight = (selectedFolders = null) => {
-    if (!view?.loaded) {
-      toast.error('No workflow uploaded. Please upload a workflow XML file first.');
+    const res = checkExecutionPreflight(view, selectedFolders);
+    if (!res.ok) {
+      toast.error(res.message, res.duration ? { duration: res.duration } : undefined);
       return false;
     }
-
-    let foldersToCheck = view?.folders ?? [];
-    if (selectedFolders && selectedFolders.length > 0) {
-      foldersToCheck = foldersToCheck.filter((f) => selectedFolders.includes(f.folder));
-    }
-
-    const allJobs = foldersToCheck.flatMap((f) => f.jobs || []);
-    if (!allJobs.length) {
-      toast.error('No jobs found in the active workflow.');
-      return false;
-    }
-
-    // Identify all distinct Node IDs declared in this workflow
-    const allWorkflowNodeIds = [
-      ...new Set(allJobs.map((j) => j.nodeid).filter(Boolean)),
-    ];
-    const isMultiServerWorkflow = allWorkflowNodeIds.length > 1;
-
-    // Helper for clean list formatting (caps at max items with a +N remaining count)
-    const formatList = (items, max = 4) => {
-      if (items.length <= max) return items.join(', ');
-      const visible = items.slice(0, max);
-      const remaining = items.length - max;
-      return `${visible.join(', ')} +${remaining} more`;
-    };
-
-    // 1. Check for unmapped Node IDs
-    const isJobUnmapped = (j) =>
-      !j.target ||
-      j.target.code === 'UNMAPPED_NODEID' ||
-      j.target.code === 'NO_TARGET_FOR_NODEID' ||
-      String(j.target?.target_name || '').toLowerCase() === 'unmapped';
-
-    const unmappedJobs = allJobs.filter(isJobUnmapped);
-
-    if (unmappedJobs.length > 0) {
-      const missingNodeIds = [
-        ...new Set(unmappedJobs.map((j) => j.nodeid || 'unassigned').filter(Boolean)),
-      ];
-
-      // Multi-Server Workflow: All or multiple Node IDs missing
-      if (isMultiServerWorkflow && missingNodeIds.length > 1) {
-        const isAllMissing = missingNodeIds.length === allWorkflowNodeIds.length;
-        if (isAllMissing) {
-          toast.error(
-            `Cannot execute workflow: This workflow requires multiple target servers. ${missingNodeIds.length} Node IDs (${formatList(missingNodeIds)}) are unmapped. Please add the target servers and map each Node ID in Environment Settings.`,
-            { duration: 7000 },
-          );
-        } else {
-          toast.error(
-            `Cannot execute workflow: This workflow requires multiple target servers, but ${missingNodeIds.length} Node IDs (${formatList(missingNodeIds)}) are still unmapped. Please add and map the remaining target servers in Environment Settings.`,
-            { duration: 7000 },
-          );
-        }
-        return false;
-      }
-
-      // Multi-Server Workflow: Exactly one specific Node ID missing (partially mapped)
-      if (isMultiServerWorkflow && missingNodeIds.length === 1) {
-        toast.error(
-          `Cannot execute workflow: Node ID "${missingNodeIds[0]}" is not mapped to any target server. Please add/host its target server and map this Node ID in Environment Settings.`,
-          { duration: 7000 },
-        );
-        return false;
-      }
-
-      // Single-Server Workflow: Node ID unmapped
-      const nodeText = missingNodeIds.length > 0 ? ` "${missingNodeIds[0]}"` : '';
-      toast.error(
-        `Cannot execute workflow: Target server is not mapped for Node ID${nodeText}. Please add/host a target server and map the Node ID in Environment Settings first.`,
-        { duration: 7000 },
-      );
-      return false;
-    }
-
-    // 2. Check for mapped Node IDs whose target servers failed connectivity / auth / secret check
-    const unreachableJobs = allJobs.filter((j) => j.target && j.target.ok === false);
-    if (unreachableJobs.length > 0) {
-      const failedTargets = [
-        ...new Set(
-          unreachableJobs.map(
-            (j) =>
-              `${j.target?.target_name || j.nodeid || j.name} (${j.target?.code || 'UNREACHABLE'})`,
-          ),
-        ),
-      ];
-
-      if (failedTargets.length > 1) {
-        toast.error(
-          `Cannot execute workflow: Target servers for ${failedTargets.length} nodes failed connection checks: ${formatList(failedTargets)}. Please verify host address, port, credentials, and SSH keys in Environment Settings.`,
-          { duration: 7000 },
-        );
-      } else {
-        const singleJob = unreachableJobs[0];
-        toast.error(
-          `Cannot execute workflow: Target server for Node ID "${singleJob.nodeid || singleJob.name}" is not reachable (${singleJob.target?.code || 'UNREACHABLE'}). Please verify host, port, and credentials in Environment Settings.`,
-          { duration: 7000 },
-        );
-      }
-      return false;
-    }
-
-    // 3. Other blocking dispatch/review errors reported by engine/parser
-    if (view?.errors?.length > 0) {
-      const relevantError =
-        (selectedFolders && view.errors.find((err) => selectedFolders.some((f) => err.includes(f)))) ||
-        view.errors[0];
-      toast.error(`Cannot execute workflow: ${relevantError}`, { duration: 7000 });
-      return false;
-    }
-
     return true;
   };
 
@@ -975,16 +978,6 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
   const submitRun = async (body, okText) => {
     setBusy(true);
     try {
-      // Auto-approve in background if needed
-      if (!view?.approved && view?.approval?.digest && (!view?.errors || view.errors.length === 0)) {
-        try {
-          await svc.approve(env, view.approval.digest);
-          await wf.reload(true);
-        } catch (approveErr) {
-          console.warn('Pre-run auto-approval error:', approveErr);
-        }
-      }
-
       const { command_id: id } = await svc.runNow(env, body);
       let answer = null;
       for (let i = 0; i < 34; i += 1) {
@@ -1061,7 +1054,9 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
 
   // Play on one job: the engine runs it with the prerequisite jobs it needs (its own dependency rules), and nothing else.
   const requestPlay = (name) => {
-    const j = allCockpitJobs.find((x) => x.name === name) || (enrichedDefinition?.jobs || []).find((x) => x.name === name);
+    const j =
+      allCockpitJobs.find((x) => x.name === name) ||
+      (enrichedDefinition?.jobs || []).find((x) => x.name === name);
     setPlayJob({ name, folder: j?.folder || j?.group || scope.folder || '' });
   };
   const confirmPlay = async () => {
@@ -1108,10 +1103,10 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     setIsRunPaused(nextPaused);
     try {
       if (nextPaused) {
-        await svc.pauseRun?.(env, currentRunId).catch(() => { });
+        await svc.pauseRun?.(env, currentRunId).catch(() => {});
         toast.success(`Run #${currentRunId} paused. Dispatch has been halted.`);
       } else {
-        await svc.resumeRun?.(env, currentRunId).catch(() => { });
+        await svc.resumeRun?.(env, currentRunId).catch(() => {});
         toast.success(`Run #${currentRunId} resumed. Continuing batch execution.`);
       }
       await Promise.all([runDetail.reload(true), runsList.reload(true)]);
@@ -1150,7 +1145,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
       if (isRunningBatch && targetRunId) {
         try {
           for (const p of preds) {
-            await svc.cockpitJobAction(env, targetRunId, p, 'rerun').catch(() => { });
+            await svc.cockpitJobAction(env, targetRunId, p, 'rerun').catch(() => {});
           }
           await svc.cockpitJobAction(env, targetRunId, jobName, 'rerun');
           toast.success(
@@ -1190,7 +1185,11 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     if (runId && runId !== 'current_workflow') {
       const matchingRun = runs.find((r) => String(r.id || r.run_id) === String(runId));
       if (matchingRun?.folder && allFolderNames.has(matchingRun.folder.toUpperCase())) {
-        setScope((prev) => (prev.type === 'workflow' && prev.folder === matchingRun.folder ? prev : { type: 'workflow', folder: matchingRun.folder }));
+        setScope((prev) =>
+          prev.type === 'workflow' && prev.folder === matchingRun.folder
+            ? prev
+            : { type: 'workflow', folder: matchingRun.folder },
+        );
       }
     }
   };
@@ -1205,10 +1204,10 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
       status: r.status || '',
       when: started
         ? new Date(started).toLocaleString([], {
-          hour12: false,
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        })
+            hour12: false,
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          })
         : '',
     };
   }, [runs]);
@@ -1240,6 +1239,21 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
                   Empty Environment
                 </span>
               )}
+              {view?.loaded && view?.approved === false && (
+                <button
+                  type="button"
+                  className="cr-ufc-badge"
+                  onClick={openCurrentImportReport}
+                  style={{
+                    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                    color: '#b45309',
+                    border: '1px solid rgba(245, 158, 11, 0.4)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Pending Approval · Import Report
+                </button>
+              )}
             </div>
             <div className="cr-ufc-meta">
               {view?.loaded ? (
@@ -1257,30 +1271,30 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
 
         <div className="cr-ufc-right">
           {files.length > 0 && (
-            <label className="cr-ufc-select-label">
+            <div className="cr-ufc-select-label" title={editHint}>
               <span className="cr-ufc-select-title">Workflow File</span>
-              <select
-                value={files.find((f) => f.active)?.id ?? ''}
-                disabled={busy || !canEdit || running}
-                title={editHint}
-                onChange={(e) => {
-                  const file = files.find((f) => String(f.id) === e.target.value);
+              <Select
+                value={String(files.find((f) => f.active)?.id ?? '')}
+                disabled={busy || switching || !canEdit || running}
+                width="260px"
+                className="cr-ufc-dropdown cr-run-switch-select"
+                placeholder="Select workflow file…"
+                onChange={(val) => {
+                  const file = files.find((f) => String(f.id) === String(val));
                   if (file && !file.active) activate(file);
                 }}
-                className="cr-ufc-dropdown"
-              >
-                {files.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.filename} {f.active ? '(Active)' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={files.map((f) => ({
+                  value: String(f.id),
+                  label: `${f.filename}${f.active ? ' (Active)' : ''}`,
+                }))}
+              />
+            </div>
           )}
           <Button
             variant="outline"
             size="sm"
             leadingIcon={FileText}
+            className="cr-files-btn"
             onClick={() => setFilesOpen(true)}
           >
             Files ({files.length})
@@ -1291,6 +1305,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
             leadingIcon={RefreshCw}
             className="cr-refresh-btn"
             title="Refresh"
+            data-native-tooltip="true"
             onClick={() => {
               wf.reload(true);
               def.reload(true);
@@ -1335,19 +1350,36 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         </div>
       </div>
 
-      {/* ── 3-Tier Scope Navigator: Whole XML | Workflow (Folder) | Particular Job ── */}
-      <ScopeNavigator
-        scope={scope}
-        onChangeScope={setScope}
-        folders={view?.folders || run?.folders || []}
-        allJobs={allCockpitJobs}
-        serverCapacity={serverCapacity}
-        waitingForSlot={waitingForSlot}
-        startedBy={run ? (run.started_by || run.user || (!run.isReadyState ? '—' : null)) : null}
-        onOpenServersQueue={() => onNavigateSection?.('serversQueue')}
-      />
+      {isNewEnvSetup ? (
+        <SetupProgress
+          uploaded={Boolean(view?.loaded)}
+          serversReady={setupTargets.length > 0 && setupUnmapped === 0}
+          approved={Boolean(view?.approved)}
+          unmapped={setupUnmapped}
+          hasTargets={setupTargets.length > 0}
+          canUpload={canUpload}
+          uploading={busy}
+          onUpload={() => fileInputRef.current?.click()}
+          onReview={openCurrentImportReport}
+          onConnect={() => onNavigateSection?.('targets')}
+        />
+      ) : null}
 
-      {/* ── Headings Section: Subtabs & Action Controls (Below Upload XML Section) ── */}
+      {/* ── 3-Tier Scope Navigator, Subtabs & Main Pane (hidden when environment has no workflow files) ── */}
+      {(wf.loading || view?.loaded || files.length > 0) ? (
+        <>
+          <ScopeNavigator
+            scope={scope}
+            onChangeScope={setScope}
+            folders={view?.folders || run?.folders || []}
+            allJobs={allCockpitJobs}
+            serverCapacity={serverCapacity}
+            waitingForSlot={waitingForSlot}
+            startedBy={run ? run.started_by || run.user || (!run.isReadyState ? '—' : null) : null}
+            onOpenServersQueue={() => onNavigateSection?.('serversQueue')}
+          />
+
+          {/* ── Headings Section: Subtabs & Action Controls (Below Upload XML Section) ── */}
       <div className="cr-subtabs-bar">
         <div className="cr-subtabs-list" role="tablist">
           {SUB_TABS.map((tab) => (
@@ -1367,41 +1399,37 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           {/* RUN dropdown list (moved to the left of the action buttons) */}
           {run && (
-            <label
-              className="cr-run-switch-label"
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-            >
-              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cr-text-muted)' }}>
-                RUN
-              </span>
-              <select
-                className="cr-select sm cr-run-switch-select"
-                value={currentRunId}
-                onChange={(e) => handleSelectRun(e.target.value)}
-              >
-                <option value="current_workflow">
-                  ★ Current Workflow · {view?.meta?.filename || 'batch.xml'}{' '}
-                  {run.isReadyState ? '(Active)' : ''}
-                </option>
-                {filteredRuns.map((r) => {
-                  const rid = r.id || r.run_id;
-                  const rstat = r.status || 'Unknown';
-                  const rstart = r.started_at || r.started;
-                  const labelPrefix = r.name && r.name !== 'EOD Batch Run' ? `${r.name} · ` : '';
-                  return (
-                    <option key={rid} value={rid}>
-                      {labelPrefix}#{rid} · {rstat} · {formatRunOptionTime(rstart)}
-                      {String(currentRunId) === String(rid) ? ' (viewing)' : ''}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
+            <div className="cr-run-switch-label">
+              <span>RUN</span>
+              <Select
+                value={String(currentRunId)}
+                onChange={(val) => handleSelectRun(val)}
+                width="310px"
+                className="cr-run-switch-select"
+                placeholder="Select run…"
+                options={[
+                  {
+                    value: 'current_workflow',
+                    label: `★ Current Workflow · ${view?.meta?.filename || 'batch.xml'}${run.isReadyState ? ' (Active)' : ''}`,
+                  },
+                  ...filteredRuns.map((r) => {
+                    const rid = String(r.id || r.run_id);
+                    const rstat = r.status || 'Unknown';
+                    const rstart = r.started_at || r.started;
+                    const labelPrefix = r.name && r.name !== 'EOD Batch Run' ? `${r.name} · ` : '';
+                    return {
+                      value: rid,
+                      label: `${labelPrefix}#${rid} · ${rstat} · ${formatRunOptionTime(rstart)}`,
+                    };
+                  }),
+                ]}
+              />
+            </div>
           )}
 
           {/* Action buttons (placed in the top right corner, aligned together) */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {isRunActive && (
+            {/* {isRunActive && canExecute && (
               <>
                 <button
                   type="button"
@@ -1424,13 +1452,14 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
                   Cancel Run
                 </button>
               </>
-            )}
+            )} */}
 
             {/* Unified contextual Run button: Run All Now (Whole XML), Run Workflow (Workflow Folder), or Run Job (Particular Job) */}
             {/* Unified contextual Run button: Run All Now (Whole XML) or Run Workflow (Workflow Folder) */}
             <button
               type="button"
               className="cr-btn primary sm cr-btn-run-all"
+              data-native-tooltip="true"
               disabled={busy || isRunningBatch || !canExecute || !view?.loaded}
               onClick={() => {
                 setStartingRun(true);
@@ -1455,8 +1484,8 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                backgroundColor: '#059669',
-                borderColor: '#059669',
+                backgroundColor: '#006633',
+                border: '1px solid #006633',
                 color: '#ffffff',
                 fontWeight: 600,
                 borderRadius: '6px',
@@ -1465,8 +1494,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
                   busy || isRunningBatch || !canExecute || !view?.loaded
                     ? 'not-allowed'
                     : 'pointer',
-                opacity:
-                  busy || isRunningBatch || !canExecute || !view?.loaded ? 0.6 : 1,
+                opacity: busy || isRunningBatch || !canExecute || !view?.loaded ? 0.6 : 1,
               }}
             >
               {startingRun ? (
@@ -1525,9 +1553,14 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
             <span className="cr-spinner" />
           </div>
         )}
+        {switching ? (
+          <div className="cr-switch-skeleton">
+            <OverviewSkeleton label="Loading workflow file" canEdit={canEdit} />
+          </div>
+        ) : null}
 
-        {activeView === 'overview' && (
-          scope.type === 'workflow' && scope.folder ? (
+        {activeView === 'overview' &&
+          (scope.type === 'workflow' && scope.folder ? (
             <WorkflowOverview
               env={env}
               folderName={scope.folder}
@@ -1562,6 +1595,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
                 })
               }
               canRun={canExecute}
+              canEdit={canEdit}
               isLoading={isOverviewLoading}
             />
           ) : (
@@ -1601,9 +1635,9 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
                 })
               }
               canRun={canExecute}
+              canEdit={canEdit}
             />
-          )
-        )}
+          ))}
 
         {activeView === 'flow' && (
           <CockpitFlow
@@ -1636,7 +1670,9 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
             run={
               scope.type === 'workflow'
                 ? filteredWorkflowRun
-                : run ? { ...run, status: isPaused ? 'Paused' : run.status } : null
+                : run
+                  ? { ...run, status: isPaused ? 'Paused' : run.status }
+                  : null
             }
             definition={enrichedDefinition}
             selectedJob={selectedJobName}
@@ -1649,8 +1685,8 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
           />
         )}
 
-        {activeView === 'history' && (
-          scope.type === 'workflow' && scope.folder ? (
+        {activeView === 'history' &&
+          (scope.type === 'workflow' && scope.folder ? (
             <WorkflowHistoryTable
               env={env}
               folderName={scope.folder}
@@ -1662,6 +1698,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
           ) : (
             <CockpitHistory
               isLoading={runsList.loading}
+              onRefresh={() => runsList.reload()}
               runs={filteredRuns}
               currentRunId={currentRunId}
               env={env}
@@ -1670,9 +1707,10 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
                 setActiveView('overview');
               }}
             />
-          )
-        )}
+          ))}
       </main>
+        </>
+      ) : null}
 
       {/* ── Slide-Out Job Detail Drawer ── */}
       {selectedJobName && isDrawerOpen && (
@@ -1688,6 +1726,7 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
           }
           onClose={() => setIsDrawerOpen(false)}
           onJobAction={handleJobAction}
+          canRun={canExecute}
           onFocusScope={(jName, fName) => {
             if (fName) setScope({ type: 'workflow', folder: fName });
             setSelectedJobName(jName);
@@ -1767,6 +1806,43 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         onClose={() => !delBusy && setDel(null)}
         onConfirm={confirmDelete}
       />
+      {importReportState ? (
+        <ImportReportModal
+          filename={importReportState.filename}
+          report={importReportState.report}
+          canApprove={canApprove}
+          isApproved={Boolean(view?.approved)}
+          onApprove={handleApprove}
+          onFindingAction={(action) => {
+            setImportReportState(null);
+            onNavigateSection?.(action);
+          }}
+          approveBlockedReason={
+            isNewEnvSetup && setup.data && !view?.approved
+              ? setupTargets.length === 0
+                ? 'Add a target server and map the NODEIDs before approving.'
+                : setupUnmapped > 0
+                  ? `${setupUnmapped} NODEID${setupUnmapped === 1 ? '' : 's'} not mapped to a target server yet.`
+                  : ''
+              : ''
+          }
+          extraSection={
+            isNewEnvSetup && setup.data ? (
+              <ServerMappingSection
+                mapping={{
+                  nodeids: setupNodeids,
+                  targets: setupTargets,
+                  mappings: setup.data.mappings ?? [],
+                  canMap: hasPermission('EOD_SCHEDULER_TARGETS'),
+                  onMap: mapNodeid,
+                  onManage: () => onNavigateSection?.('targets'),
+                }}
+              />
+            ) : null
+          }
+          onClose={() => setImportReportState(null)}
+        />
+      ) : null}
     </div>
   );
 }

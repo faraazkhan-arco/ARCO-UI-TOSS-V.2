@@ -13,6 +13,7 @@ export function ProgressTooltip({
   placement = 'top',
   onMouseEnter,
   onMouseLeave,
+  className = '',
 }) {
   const [coords, setCoords] = useState({ x: 0, y: 0 });
   const tooltipRef = useRef(null);
@@ -92,7 +93,7 @@ export function ProgressTooltip({
   return createPortal(
     <div
       ref={tooltipRef}
-      className="pm-progress-tooltip"
+      className={`pm-progress-tooltip${className ? ` ${className}` : ''}`}
       style={{
         left: coords.x,
         top: coords.y,

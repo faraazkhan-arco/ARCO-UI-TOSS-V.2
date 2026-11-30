@@ -5,6 +5,7 @@ import {
   Circle,
   Gauge,
   GitFork,
+  Info,
   Layers,
   ListOrdered,
   Pause,
@@ -18,8 +19,14 @@ import {
 } from 'lucide-react';
 import { CockpitIcon } from './IconSprite';
 import { trend, niceTicks } from './rundashUtils';
-import { formatClockTime } from '../scheduler/schedulerModel';
+import { formatClockTime, formatDuration, secondsBetween } from '../scheduler/schedulerModel';
 
+import { OverviewSkeleton } from './OverviewSkeleton';
+import { StatusDistribution } from './StatusDistribution';
+import { TrendTip } from './TrendTip';
+import { RunRing } from './RunRing';
+import { runSummary } from './runStatusModel';
+import { jobBucket, normalizeJobState } from './cockpitUtils';
 export function formatJobTarget(target, nodeid) {
   if (!target) return nodeid || '—';
   if (typeof target === 'string') return target;
@@ -44,17 +51,28 @@ export function WorkflowOverview({
   onAddJob,
   onEditJob,
   onDeleteJob,
+  canRun = false,
+  canEdit = false,
   isLoading = false,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [hoverBar, setHoverBar] = useState(null); // the bar of the trend chart under the pointer
+  const showTip = (i, kind, e) => {
+    const box = e.currentTarget.ownerSVGElement.getBoundingClientRect();
+    setHoverBar({ i, kind, x: e.clientX - box.left, y: e.clientY - box.top, w: box.width });
+  };
   const [breakdownMode, setBreakdownMode] = useState('stages'); // 'stages' | 'targets' | 'subapps'
 
   // Combine definition & run jobs strictly belonging to this workflow folder
   const allJobs = useMemo(() => {
-    const norm = String(folderName || '').trim().toUpperCase();
+    const norm = String(folderName || '')
+      .trim()
+      .toUpperCase();
     const matchesFolder = (j) => {
-      const jf = String(j.folder || j.group || '').trim().toUpperCase();
+      const jf = String(j.folder || j.group || '')
+        .trim()
+        .toUpperCase();
       return jf === norm;
     };
 
@@ -69,7 +87,10 @@ export function WorkflowOverview({
     }
     if (folders && folders.length > 0) {
       const targetFolder = folders.find(
-        (f) => String(f.folder || f.name || '').trim().toUpperCase() === norm,
+        (f) =>
+          String(f.folder || f.name || '')
+            .trim()
+            .toUpperCase() === norm,
       );
       if (targetFolder?.jobs) {
         for (const fj of targetFolder.jobs) {
@@ -82,7 +103,8 @@ export function WorkflowOverview({
     // 1. From active or staged run (overlay onto definition so command/target are never lost)
     if (run?.jobs && run.jobs.length > 0) {
       const filtered = run.jobs.filter(matchesFolder);
-      const targetList = filtered.length > 0 ? filtered : (run.jobs.every(matchesFolder) ? run.jobs : []);
+      const targetList =
+        filtered.length > 0 ? filtered : run.jobs.every(matchesFolder) ? run.jobs : [];
       if (targetList.length > 0) {
         return targetList.map((rj) => {
           const dj = defMap.get(rj.name) || {};
@@ -95,7 +117,7 @@ export function WorkflowOverview({
             nodeid: rj.nodeid || dj.nodeid,
             sub_application: rj.sub_application || dj.sub_application,
             sub_app: rj.sub_app || dj.sub_app,
-            predecessors: rj.predecessors?.length ? rj.predecessors : (dj.predecessors || []),
+            predecessors: rj.predecessors?.length ? rj.predecessors : dj.predecessors || [],
           };
         });
       }
@@ -111,13 +133,15 @@ export function WorkflowOverview({
     let running = 0;
     let on_hold = 0;
     let waiting = 0;
+    let skipped = 0;
 
     for (const j of allJobs) {
-      const st = String(j.status || '').toUpperCase();
-      if (['DONE', 'SUCCESS', 'FINISHED', 'OK'].includes(st)) done++;
-      else if (['FAILED', 'ERROR', 'NOTOK', 'KILLED'].includes(st)) failed++;
-      else if (['RUNNING', 'ACTIVE', 'QUEUED'].includes(st)) running++;
-      else if (['ON HOLD', 'ON_HOLD', 'HOLD'].includes(st)) on_hold++;
+      const b = jobBucket(j);
+      if (b === 'done') done++;
+      else if (b === 'failed') failed++;
+      else if (b === 'running') running++;
+      else if (b === 'hold') on_hold++;
+      else if (b === 'skipped') skipped++;
       else waiting++;
     }
     return {
@@ -127,22 +151,24 @@ export function WorkflowOverview({
       running,
       on_hold,
       waiting,
+      skipped,
     };
   }, [allJobs]);
 
   const total = counts.total;
-  const completed = counts.done;
-  const isFinished =
-    run?.status?.toLowerCase() === 'finished' ||
-    run?.status?.toLowerCase() === 'done' ||
-    (total > 0 && completed === total);
-  const pct = total ? (isFinished ? 100 : Math.min(99, Math.floor((completed / total) * 100))) : 0;
 
   // Real trend calculations for this workflow
   const isReady =
-    !run ||
-    run.isReadyState ||
-    (!run.started_at && !allJobs.some((j) => j.started_at));
+    !run || run.isReadyState || (!run.started_at && !allJobs.some((j) => j.started_at));
+
+  const summary = runSummary({ counts, run, isReady });
+
+  // the run id without the workflow name in front of it (it is the same for every run of this workflow)
+  const runIdText = (() => {
+    const id = String(run?.id ?? '—');
+    const prefix = `${folderName}-`;
+    return id.toUpperCase().startsWith(prefix.toUpperCase()) ? id.slice(prefix.length) : id;
+  })();
 
   const tr = useMemo(() => {
     if (isReady || !allJobs.length) {
@@ -189,10 +215,6 @@ export function WorkflowOverview({
   }, [buckets, bw, gap, P.l]);
 
   // SVG Circular progress
-  const ringRadius = 48;
-  const strokeWidth = 12;
-  const circ = 2 * Math.PI * ringRadius;
-  const strokeDashoffset = circ - (pct / 100) * circ;
 
   // Breakdown 1: Execution Stages / Levels (Topological DAG calculation)
   const stageGroups = useMemo(() => {
@@ -245,11 +267,11 @@ export function WorkflowOverview({
       }
       const r = map.get(key);
       r.total++;
-      const st = String(j.status || '').toUpperCase();
-      if (['DONE', 'SUCCESS', 'FINISHED', 'OK'].includes(st)) r.ok++;
-      else if (['FAILED', 'ERROR', 'NOTOK', 'KILLED'].includes(st)) r.failed++;
-      else if (['RUNNING', 'ACTIVE', 'QUEUED'].includes(st)) r.running++;
-      else if (['ON HOLD', 'ON_HOLD', 'HOLD'].includes(st)) r.on_hold++;
+      const b = jobBucket(j);
+      if (b === 'done') r.ok++;
+      else if (b === 'failed') r.failed++;
+      else if (b === 'running') r.running++;
+      else if (b === 'hold') r.on_hold++;
       else r.waiting++;
     }
 
@@ -280,11 +302,11 @@ export function WorkflowOverview({
       }
       const r = map.get(tgt);
       r.total++;
-      const st = String(j.status || '').toUpperCase();
-      if (['DONE', 'SUCCESS', 'FINISHED', 'OK'].includes(st)) r.ok++;
-      else if (['FAILED', 'ERROR', 'NOTOK', 'KILLED'].includes(st)) r.failed++;
-      else if (['RUNNING', 'ACTIVE', 'QUEUED'].includes(st)) r.running++;
-      else if (['ON HOLD', 'ON_HOLD', 'HOLD'].includes(st)) r.on_hold++;
+      const b = jobBucket(j);
+      if (b === 'done') r.ok++;
+      else if (b === 'failed') r.failed++;
+      else if (b === 'running') r.running++;
+      else if (b === 'hold') r.on_hold++;
       else r.waiting++;
     }
 
@@ -316,11 +338,11 @@ export function WorkflowOverview({
       }
       const r = map.get(sub);
       r.total++;
-      const st = String(j.status || '').toUpperCase();
-      if (['DONE', 'SUCCESS', 'FINISHED', 'OK'].includes(st)) r.ok++;
-      else if (['FAILED', 'ERROR', 'NOTOK', 'KILLED'].includes(st)) r.failed++;
-      else if (['RUNNING', 'ACTIVE', 'QUEUED'].includes(st)) r.running++;
-      else if (['ON HOLD', 'ON_HOLD', 'HOLD'].includes(st)) r.on_hold++;
+      const b = jobBucket(j);
+      if (b === 'done') r.ok++;
+      else if (b === 'failed') r.failed++;
+      else if (b === 'running') r.running++;
+      else if (b === 'hold') r.on_hold++;
       else r.waiting++;
     }
 
@@ -347,12 +369,10 @@ export function WorkflowOverview({
     return allJobs.filter((j) => {
       // 1. Status Filter
       if (statusFilter !== 'ALL') {
-        const st = String(j.status || '').toUpperCase();
-        if (statusFilter === 'DONE' && !['DONE', 'SUCCESS', 'FINISHED', 'OK'].includes(st)) return false;
-        if (statusFilter === 'FAILED' && !['FAILED', 'ERROR', 'NOTOK', 'KILLED'].includes(st)) return false;
-        if (statusFilter === 'RUNNING' && !['RUNNING', 'ACTIVE', 'QUEUED'].includes(st)) return false;
-        if (statusFilter === 'HOLD' && !['ON HOLD', 'ON_HOLD', 'HOLD'].includes(st)) return false;
-        if (statusFilter === 'WAITING' && !['WAITING', 'SUBMITTED', 'PENDING'].includes(st) && st !== '') return false;
+        const want = { DONE: 'done', FAILED: 'failed', RUNNING: 'running', HOLD: 'hold', WAITING: 'waiting', SKIPPED: 'skipped' }[
+          statusFilter
+        ];
+        if (want && jobBucket(j) !== want) return false;
       }
       // 2. Search Query Filter
       if (searchQuery.trim()) {
@@ -361,7 +381,8 @@ export function WorkflowOverview({
         const matchCmd = typeof j.command === 'string' && j.command.toLowerCase().includes(q);
         const targetStr = formatJobTarget(j.target, j.nodeid);
         const matchTarget = targetStr.toLowerCase().includes(q);
-        const matchSchedule = typeof j.schedule === 'string' && j.schedule.toLowerCase().includes(q);
+        const matchSchedule =
+          typeof j.schedule === 'string' && j.schedule.toLowerCase().includes(q);
         if (!matchName && !matchCmd && !matchTarget && !matchSchedule) return false;
       }
       return true;
@@ -371,19 +392,7 @@ export function WorkflowOverview({
   const jobsRange = useScrollRange(filteredJobs.length, `${statusFilter}|${searchQuery}`);
 
   if (isLoading) {
-    return (
-      <div className="cr-overview-content cr-loading-state">
-        <div style={{ maxWidth: '440px', margin: '0 auto', textAlign: 'center' }}>
-          <span className="cr-spinner" style={{ width: '32px', height: '32px', marginBottom: '16px' }} />
-          <h2 style={{ fontSize: '18px', margin: '12px 0 6px', color: 'var(--cr-text)' }}>
-            Loading Workflow Overview...
-          </h2>
-          <p style={{ fontSize: '13px', lineHeight: 1.5, color: 'var(--cr-text-muted)' }}>
-            Fetching execution details and job metrics for workflow {folderName}.
-          </p>
-        </div>
-      </div>
-    );
+    return <OverviewSkeleton label="Loading workflow overview" canEdit={canEdit} />;
   }
 
   return (
@@ -496,8 +505,14 @@ export function WorkflowOverview({
                 {buckets.map((b, i) => {
                   const x = P.l + i * (bw + gap);
                   const successH = Math.max(0, Math.min(ih, ((b.success || 0) / topTick) * ih));
-                  const failedH = Math.max(0, Math.min(ih - successH, ((b.failed || 0) / topTick) * ih));
-                  const runningH = Math.max(0, Math.min(ih - successH - failedH, ((b.running || 0) / topTick) * ih));
+                  const failedH = Math.max(
+                    0,
+                    Math.min(ih - successH, ((b.failed || 0) / topTick) * ih),
+                  );
+                  const runningH = Math.max(
+                    0,
+                    Math.min(ih - successH - failedH, ((b.running || 0) / topTick) * ih),
+                  );
 
                   const successY = Math.max(P.t, P.t + ih - successH);
                   const failedY = Math.max(P.t, successY - failedH);
@@ -506,36 +521,81 @@ export function WorkflowOverview({
                   return (
                     <g key={i}>
                       {b.success > 0 && (
-                        <rect x={x} y={successY} width={bw} height={successH} rx="1.5" className="cr-bar-success">
-                          <title>{`${b.success} finished`}</title>
-                        </rect>
+                        <rect
+                          x={x}
+                          y={successY}
+                          width={bw}
+                          height={successH}
+                          rx="1.5"
+                          className="cr-bar-success"
+                          onMouseEnter={(e) => showTip(i, 'success', e)}
+                          onMouseMove={(e) => showTip(i, 'success', e)}
+                          onMouseLeave={() => setHoverBar(null)}
+                        ></rect>
                       )}
                       {b.failed > 0 && (
-                        <rect x={x} y={failedY} width={bw} height={failedH} rx="1.5" className="cr-bar-failed">
-                          <title>{`${b.failed} failed`}</title>
-                        </rect>
+                        <rect
+                          x={x}
+                          y={failedY}
+                          width={bw}
+                          height={failedH}
+                          rx="1.5"
+                          className="cr-bar-failed"
+                          onMouseEnter={(e) => showTip(i, 'failed', e)}
+                          onMouseMove={(e) => showTip(i, 'failed', e)}
+                          onMouseLeave={() => setHoverBar(null)}
+                        ></rect>
                       )}
                       {b.running > 0 && (
-                        <rect x={x} y={runningY} width={bw} height={runningH} rx="1.5" className="cr-bar-running">
-                          <title>{`${b.running} running`}</title>
-                        </rect>
+                        <rect
+                          x={x}
+                          y={runningY}
+                          width={bw}
+                          height={runningH}
+                          rx="1.5"
+                          className="cr-bar-running"
+                          onMouseEnter={(e) => showTip(i, 'running', e)}
+                          onMouseMove={(e) => showTip(i, 'running', e)}
+                          onMouseLeave={() => setHoverBar(null)}
+                        ></rect>
                       )}
                     </g>
                   );
                 })}
 
                 {timeLabels.map((lbl, idx) => (
-                  <text key={idx} x={lbl.x} y={H - 4} className="cr-axis-label" textAnchor={lbl.anchor}>
+                  <text
+                    key={idx}
+                    x={lbl.x}
+                    y={H - 4}
+                    className="cr-axis-label"
+                    textAnchor={lbl.anchor}
+                  >
                     {lbl.text}
                   </text>
                 ))}
               </svg>
             )}
+            {hoverBar && buckets[hoverBar.i] ? (
+              <TrendTip
+                bucket={buckets[hoverBar.i]}
+                kind={hoverBar.kind}
+                x={hoverBar.x}
+                y={hoverBar.y}
+                width={hoverBar.w}
+              />
+            ) : null}
           </div>
           <footer className="cr-trend-legend">
-            <span className="cr-leg-item"><i className="cr-leg-dot done" /> Completed</span>
-            <span className="cr-leg-item"><i className="cr-leg-dot failed" /> Failed</span>
-            <span className="cr-leg-item"><i className="cr-leg-dot running" /> Running</span>
+            <span className="cr-leg-item">
+              <i className="cr-leg-dot done" /> Completed
+            </span>
+            <span className="cr-leg-item">
+              <i className="cr-leg-dot failed" /> Failed
+            </span>
+            <span className="cr-leg-item">
+              <i className="cr-leg-dot running" /> Running
+            </span>
           </footer>
         </section>
 
@@ -548,35 +608,13 @@ export function WorkflowOverview({
             </div>
           </header>
           <div className="cr-run-status-body">
-            <div className="cr-ring-wrapper">
-              <svg width="124" height="124" viewBox="0 0 130 130" className="cr-ring-svg">
-                <circle cx="65" cy="65" r={ringRadius} className="cr-ring-bg" strokeWidth={strokeWidth} />
-                <circle
-                  cx="65"
-                  cy="65"
-                  r={ringRadius}
-                  className={`cr-ring-progress ${isFinished ? 'done' : isReady ? 'waiting' : 'running'}`}
-                  strokeWidth={strokeWidth}
-                  strokeDasharray={circ}
-                  strokeDashoffset={strokeDashoffset}
-                  strokeLinecap="round"
-                />
-              </svg>
-              <div className="cr-ring-center">
-                <span className="cr-ring-pct">{pct}%</span>
-                <span className="cr-ring-done-lbl">
-                  {isFinished ? 'Done' : isReady ? 'Ready' : (run?.status || 'Running')}
-                </span>
-              </div>
-            </div>
+            <RunRing slices={summary.slices} pct={summary.pct} label={summary.label} />
 
             <div className="cr-rs-meta-list">
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Run</span>
                 <span className="cr-rs-val bold">
-                  {isReady
-                    ? `NEW BATCH - ${folderName}`
-                    : `#${run?.id || '—'} · ${folderName}`}
+                  {isReady ? `NEW BATCH - ${folderName}` : `#${runIdText}`}
                 </span>
               </div>
               <div className="cr-rs-row">
@@ -585,18 +623,37 @@ export function WorkflowOverview({
               </div>
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Started</span>
-                <span className="cr-rs-val">{formatClockTime(run?.started_at)}</span>
+                <span className="cr-rs-val">
+                  {formatClockTime(run?.started_at || run?.started)}
+                </span>
               </div>
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Ended</span>
-                <span className="cr-rs-val">{formatClockTime(run?.ended_at)}</span>
+                <span className="cr-rs-val">{formatClockTime(run?.ended_at || run?.ended)}</span>
               </div>
               <div className="cr-rs-row">
                 <span className="cr-rs-key">Duration</span>
-                <span className="cr-rs-val">{isReady ? '—' : (run?.took || '—')}</span>
+                <span className="cr-rs-val">
+                  {isReady
+                    ? '—'
+                    : run?.took ||
+                      formatDuration(
+                        secondsBetween(
+                          run?.started_at || run?.started,
+                          run?.ended_at || run?.ended,
+                        ),
+                      )}
+                </span>
               </div>
             </div>
           </div>
+          {/* {summary.outcome ? (
+            <div className={`cr-rs-outcome is-${summary.outcome.tone}`} role="status">
+              {summary.outcome.tone === 'failed' ? <X size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
+              <span>{summary.outcome.text}</span>
+            </div>
+          ) : null} */}
+          <StatusDistribution counts={counts} />
         </section>
 
         {/* Panel 3: Workflow Execution Breakdown (Replacing Application Status with Meaningful Workflow Data) */}
@@ -611,7 +668,6 @@ export function WorkflowOverview({
                 type="button"
                 className={`cr-toggle-pill-btn ${breakdownMode === 'stages' ? 'is-active' : ''}`}
                 onClick={() => setBreakdownMode('stages')}
-                title="View breakdown by dependency execution stages/levels"
               >
                 Stages
               </button>
@@ -619,7 +675,6 @@ export function WorkflowOverview({
                 type="button"
                 className={`cr-toggle-pill-btn ${breakdownMode === 'targets' ? 'is-active' : ''}`}
                 onClick={() => setBreakdownMode('targets')}
-                title="View breakdown by target servers"
               >
                 Targets
               </button>
@@ -628,7 +683,6 @@ export function WorkflowOverview({
                   type="button"
                   className={`cr-toggle-pill-btn ${breakdownMode === 'subapps' ? 'is-active' : ''}`}
                   onClick={() => setBreakdownMode('subapps')}
-                  title="View breakdown by sub-applications"
                 >
                   Sub-Apps
                 </button>
@@ -661,13 +715,20 @@ export function WorkflowOverview({
                       <td>
                         <div className="cr-group-bar-wrap">
                           <div className="cr-group-bar-track">
-                            <div className="cr-group-bar-fill done" style={{ width: `${row.pct}%` }} />
+                            <div
+                              className="cr-group-bar-fill done"
+                              style={{ width: `${row.pct}%` }}
+                            />
                           </div>
                           <span className="cr-group-bar-pct">{row.pct}%</span>
                         </div>
                       </td>
                       <td style={{ textAlign: 'right' }} className="mono cr-jobs-sfr">
-                        {row.ok} / {row.failed} / {row.running}
+                        <span className="s-val ok">{row.ok}</span>
+                        <span className="sfr-slash"> / </span>
+                        <span className="f-val bad">{row.failed}</span>
+                        <span className="sfr-slash"> / </span>
+                        <span className="r-val warn">{row.running}</span>
                       </td>
                     </tr>
                   ))
@@ -691,8 +752,8 @@ export function WorkflowOverview({
         </section>
       </div>
 
-      {/* ── Bottom Section: Jobs Table Card with Status Filters (Matching Attached Image) ── */}
-      <section className="cr-jobs-panel">
+      {/* ── Bottom Section: Jobs Toolbar Above Table + Jobs Table Card ── */}
+      <section className="cr-jobs-section">
         <header className="cr-jobs-panel-header">
           <div className="cr-jobs-panel-title-group">
             <ListOrdered size={18} className="cr-panel-icon" />
@@ -707,6 +768,9 @@ export function WorkflowOverview({
                 { id: 'RUNNING', label: 'Running', count: counts.running },
                 { id: 'HOLD', label: 'On Hold', count: counts.on_hold },
                 { id: 'WAITING', label: 'Waiting', count: counts.waiting },
+                ...(counts.skipped > 0
+                  ? [{ id: 'SKIPPED', label: 'Skipped', count: counts.skipped }]
+                  : []),
               ].map((f) => (
                 <button
                   key={f.id}
@@ -714,16 +778,15 @@ export function WorkflowOverview({
                   className={`cr-jobs-filter-btn ${statusFilter === f.id ? 'is-active' : ''}`}
                   onClick={() => setStatusFilter(f.id)}
                 >
-                  {f.label} ({f.count})
+                  <span className="cr-jobs-filter-label">{f.label}</span>
+                  <span className="cr-jobs-filter-badge">{f.count}</span>
                 </button>
               ))}
             </div>
           </div>
 
           <div className="cr-jobs-header-actions">
-            <div
-              className="cr-jobs-search-wrap eodsch-search-control"
-            >
+            <div className="cr-jobs-search-wrap eodsch-search-control">
               <Search size={14} className="cr-search-icon" />
               <input
                 type="text"
@@ -734,114 +797,132 @@ export function WorkflowOverview({
               />
             </div>
 
-            <button type="button" className="cr-add-job-btn" onClick={onAddJob}>
-              <Plus size={14} />
-              <span>Add Job</span>
-            </button>
+            {canEdit && (
+              <button type="button" className="cr-add-job-btn" onClick={onAddJob}>
+                <Plus size={14} />
+                <span>Add Job</span>
+              </button>
+            )}
           </div>
         </header>
 
-        <div className="cr-jobs-table-wrap" ref={jobsRange.ref}>
-          <table className="cr-jobs-table">
-            <thead>
-              <tr>
-                <th>Job</th>
-                <th>Schedule</th>
-                <th>Waits</th>
-                <th>Target</th>
-                <th>Command</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredJobs.length > 0 ? (
-                filteredJobs.map((j) => (
-                  <tr
-                    key={j.name}
-                    className="cr-job-row"
-                    onClick={() => onSelectJob(j.name)}
-                    title={`Click to view job details for ${j.name}`}
-                  >
-                    <td className="cr-job-name-cell">
-                      <strong>{j.name}</strong>
-                    </td>
-                    <td className="cr-job-sched-cell">
-                      {j.schedule || 'No planned time, days ALL'}
-                    </td>
-                    <td className="cr-job-waits-cell">
-                      {j.waits_for?.length ?? j.predecessors?.length ?? (j.waits ?? 0)}
-                    </td>
-                    <td className="cr-job-target-cell">
-                      <span className="cr-target-pill">
-                        {formatJobTarget(j.target, j.nodeid)}
-                      </span>
-                    </td>
-                    <td className="cr-job-cmd-cell" title={j.command}>
-                      <code>{j.command || '—'}</code>
-                    </td>
-                    <td className="cr-job-status-cell">
-                      <span
-                        className={`cr-job-status-pill status-${String(j.status || 'waiting')
-                          .toLowerCase()
-                          .replace(/\s+/g, '-')}`}
+        <div className="cr-jobs-panel">
+          <div className="cr-jobs-table-wrap" ref={jobsRange.ref}>
+            <table className="cr-jobs-table">
+              <thead>
+                <tr>
+                  <th className="cr-job-info-col" aria-label="Details" />
+                  <th>Job</th>
+                  <th>Schedule</th>
+                  <th>Waits</th>
+                  <th>Target</th>
+                  <th>Command</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredJobs.length > 0 ? (
+                  filteredJobs.map((j) => (
+                    <tr key={j.name} className="cr-job-row" onClick={() => onSelectJob(j.name)}>
+                      <td className="cr-job-info-cell" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          className="cr-job-info-btn"
+                          aria-label={`View job details for ${j.name}`}
+                          title={`Click to view job details for ${j.name}`}
+                          onClick={() => onSelectJob(j.name)}
+                        >
+                          <Info size={14} />
+                        </button>
+                      </td>
+                      <td className="cr-job-name-cell">
+                        <strong>{j.name}</strong>
+                      </td>
+                      <td className="cr-job-sched-cell">
+                        {j.schedule || 'No planned time, days ALL'}
+                      </td>
+                      <td className="cr-job-waits-cell">
+                        {j.waits_for?.length ?? j.predecessors?.length ?? j.waits ?? 0}
+                      </td>
+                      <td className="cr-job-target-cell">
+                        <span className="cr-target-pill">
+                          {formatJobTarget(j.target, j.nodeid)}
+                        </span>
+                      </td>
+                      <td
+                        className="cr-job-cmd-cell"
+                        title={j.command || undefined}
+                        data-tip-title="Command"
                       >
-                        {j.status || 'Waiting'}
-                      </span>
-                    </td>
-                    <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn"
-                        aria-label={`Run ${j.name}`}
-                        title={`Run ${j.name}`}
-                        onClick={() =>
-                          onPlayJob
-                            ? onPlayJob(j.name)
-                            : onJobAction?.(j.name, 'run', j)
-                        }
-                      >
-                        <Play size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn edit"
-                        aria-label={`Edit ${j.name}`}
-                        title={`Edit ${j.name}`}
-                        onClick={() => onEditJob?.(j)}
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className="cr-action-icon-btn danger"
-                        aria-label={`Delete ${j.name}`}
-                        title={`Delete ${j.name}`}
-                        onClick={() => onDeleteJob?.(j)}
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                        <code>{j.command || '—'}</code>
+                      </td>
+                      <td className="cr-job-status-cell">
+                        <span
+                          className={`cr-job-status-pill bucket-${jobBucket(j)} state-${normalizeJobState(j).state}`}
+                        >
+                          {normalizeJobState(j).label}
+                        </span>
+                      </td>
+                      <td className="cr-job-actions-cell" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          className="cr-action-icon-btn"
+                          aria-label={`Run ${j.name}`}
+                          title={
+                            canRun ? `Run ${j.name}` : 'You do not have permission to run jobs'
+                          }
+                          disabled={!canRun}
+                          onClick={() =>
+                            onPlayJob ? onPlayJob(j.name) : onJobAction?.(j.name, 'run', j)
+                          }
+                        >
+                          <Play size={13} />
+                        </button>
+                        {canEdit && (
+                          <>
+                            <button
+                              type="button"
+                              className="cr-action-icon-btn edit"
+                              aria-label={`Edit ${j.name}`}
+                              title={`Edit ${j.name}`}
+                              onClick={() => onEditJob?.(j)}
+                            >
+                              <Pencil size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className="cr-action-icon-btn danger"
+                              aria-label={`Delete ${j.name}`}
+                              title={`Delete ${j.name}`}
+                              onClick={() => onDeleteJob?.(j)}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      style={{
+                        textAlign: 'center',
+                        padding: '32px 16px',
+                        color: 'var(--cr-text-muted)',
+                      }}
+                    >
+                      No jobs in workflow {folderName} match the selected filter.
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    colSpan={7}
-                    style={{
-                      textAlign: 'center',
-                      padding: '32px 16px',
-                      color: 'var(--cr-text-muted)',
-                    }}
-                  >
-                    No jobs in workflow {folderName} match the selected filter.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <ScrollRangeFooter range={jobsRange} label="jobs" />
         </div>
-        <ScrollRangeFooter range={jobsRange} label="jobs" />
       </section>
     </div>
   );

@@ -7,6 +7,10 @@
 
 /* ── Scoped Theme Variables ── */
 .cr-cockpit {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
   /* Default: Light Mode */
   --cr-bg: #f8fafc;
   --cr-surface: #ffffff;
@@ -396,12 +400,12 @@
   color: var(--cr-text);
 }
 .cr-subtab-btn.is-active {
-  color: var(--cr-accent);
-  border-bottom-color: var(--cr-accent);
+  color: var(--c-primary);
+  border-bottom-color: var(--c-primary);
 }
 .cr-start-new-run-btn {
-  background-color: var(--cr-accent);
-  color: #ffffff;
+  background-color: var(--c-primary);
+  color: var(--text-inverse, #ffffff);
   border: none;
   font-weight: 600;
   font-size: 12px;
@@ -569,6 +573,39 @@
   background-color: var(--cr-st-hold-bg);
   color: var(--cr-st-hold-fg);
 }
+/* other statuses the history tables can show keep a tinted background too */
+.cr-status-badge.success,
+.cr-status-badge.succeeded,
+.cr-status-badge.completed,
+.cr-status-badge.complete,
+.cr-status-badge.ok {
+  background-color: var(--cr-st-done-bg);
+  color: var(--cr-st-done-fg);
+}
+.cr-status-badge.cancelled,
+.cr-status-badge.canceled {
+  /* the dark-theme look (deep red, light red text) in both themes */
+  background-color: #7f1d1d;
+  color: #fca5a5;
+}
+.cr-status-badge.error,
+.cr-status-badge.notok,
+.cr-status-badge.killed,
+.cr-status-badge.aborted,
+.cr-status-badge.timed-out,
+.cr-status-badge.timed_out {
+  background-color: var(--cr-st-failed-bg);
+  color: var(--cr-st-failed-fg);
+}
+.cr-status-badge.waiting,
+.cr-status-badge.queued,
+.cr-status-badge.pending,
+.cr-status-badge.planned,
+.cr-status-badge.skipped,
+.cr-status-badge.unknown {
+  background-color: var(--cr-st-waiting-bg);
+  color: var(--cr-st-waiting-fg);
+}
 
 .cr-rcs-started {
   color: var(--cr-text-muted);
@@ -584,24 +621,39 @@
   flex-shrink: 0;
 }
 .cr-run-switch-label {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--cr-text-muted);
+  gap: 8px;
+  color: var(--text-secondary, var(--cr-text-muted));
   font-weight: 600;
   font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 .cr-run-switch-select {
-  background-color: var(--cr-surface);
-  color: var(--cr-text);
-  border: 1px solid var(--cr-border-strong);
-  border-radius: 4px;
-  padding: 3px 8px;
-  font-size: 11px;
+  height: 32px;
+  background-color: var(--surface-primary, var(--cr-surface));
+  color: var(--text-primary, var(--cr-text));
+  border: 1px solid var(--border-secondary, var(--cr-border-strong));
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
   cursor: pointer;
-  max-width: 280px;
+  max-width: 300px;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.cr-run-switch-select:hover:not(:disabled) {
+  border-color: var(--c-primary);
+}
+.cr-run-switch-select:focus-visible {
+  outline: none;
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 2px var(--c-primary-light);
 }
 
 /* ── Unified File Header Card (Matching Image 1) ── */
@@ -712,45 +764,55 @@
 .cr-kpi-tile {
   flex: 1;
   min-width: 120px;
-  background-color: var(--cr-surface);
-  border: 1px solid var(--cr-border);
-  border-radius: 10px;
-  padding: 10px 14px;
+  background-color: var(--surface-primary, var(--cr-surface));
+  border: 1px solid var(--border-primary, var(--cr-border));
+  border-radius: 12px;
+  padding: 12px 14px;
   display: flex;
   align-items: center;
   gap: 12px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+.cr-kpi-tile:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-secondary, var(--cr-border-strong));
 }
 .cr-kpi-icon-box {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 .cr-kpi-icon-box.total {
-  background-color: #e0f2fe;
+  background-color: rgba(2, 132, 199, 0.14);
   color: #0284c7;
 }
 .cr-kpi-icon-box.completed {
-  background-color: #ecfdf5;
+  background-color: rgba(16, 185, 129, 0.14);
   color: #10b981;
 }
 .cr-kpi-icon-box.failed {
-  background-color: #fef2f2;
+  background-color: rgba(239, 68, 68, 0.14);
   color: #ef4444;
 }
 .cr-kpi-icon-box.running {
-  background-color: #fffbeb;
+  background-color: rgba(245, 158, 11, 0.14);
   color: #f59e0b;
 }
 .cr-kpi-icon-box.hold {
-  background-color: #f5f3ff;
+  background-color: rgba(139, 92, 246, 0.14);
   color: #8b5cf6;
 }
 .cr-kpi-icon-box.waiting {
-  background-color: #f1f5f9;
+  background-color: rgba(100, 116, 139, 0.14);
   color: #64748b;
 }
 
@@ -760,13 +822,16 @@
 }
 .cr-kpi-label {
   font-size: 11px;
-  font-weight: 500;
-  color: var(--cr-text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary, var(--cr-text-muted));
 }
 .cr-kpi-val {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
-  color: var(--cr-text);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary, var(--cr-text));
   line-height: 1.15;
   margin-top: 2px;
 }
@@ -913,10 +978,21 @@
   text-align: right;
 }
 
-/* ── Jobs Panel & Status Filters (Matching Image 1) ── */
+/* ── Jobs Section: Toolbar Above Table + Jobs Table Card ── */
+.cr-jobs-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
+}
 .cr-jobs-panel {
-  background-color: var(--cr-surface);
-  border: 1px solid var(--cr-border);
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background-color: var(--surface-primary, var(--cr-surface));
+  border: 1px solid var(--border-primary, var(--cr-border));
   border-radius: 10px;
   overflow: hidden;
 }
@@ -924,8 +1000,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--cr-border);
+  padding: 2px 2px 4px;
   gap: 12px;
   flex-wrap: wrap;
 }
@@ -938,33 +1013,65 @@
 .cr-jobs-panel-title {
   font-size: 14px;
   font-weight: 700;
-  color: var(--cr-text);
+  color: var(--text-primary, var(--cr-text));
   margin: 0;
 }
 .cr-jobs-status-filters {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 .cr-jobs-filter-btn {
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  border: 1px solid transparent;
-  background: none;
-  color: var(--cr-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 500;
+  border: 1px solid var(--border-primary, var(--cr-border));
+  background: var(--surface-primary, var(--cr-surface));
+  color: var(--text-secondary, var(--cr-text-muted));
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all 0.2s ease;
 }
 .cr-jobs-filter-btn:hover {
-  background-color: var(--cr-surface-subtle);
-  color: var(--cr-text);
+  background-color: var(--bg-tertiary, var(--cr-surface-subtle));
+  border-color: var(--border-secondary, var(--cr-border-strong));
+  color: var(--text-primary, var(--cr-text));
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 .cr-jobs-filter-btn.is-active {
-  background-color: var(--cr-surface-subtle);
-  color: var(--cr-accent);
-  border-color: var(--cr-border);
+  background-color: #006633;
+  border: 1px solid #006633;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 102, 51, 0.25);
+}
+.cr-jobs-filter-btn.is-active:hover {
+  background-color: #005028;
+  border-color: #005028;
+  color: #ffffff;
+}
+.cr-jobs-filter-label {
+  font-weight: 500;
+  color: inherit;
+}
+.cr-jobs-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 7px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  background-color: var(--bg-secondary);
+  color: var(--text-secondary);
+}
+.cr-jobs-filter-btn.is-active .cr-jobs-filter-badge {
+  background-color: #e6f4ed;
+  color: #006633;
 }
 .cr-jobs-header-actions {
   display: flex;
@@ -1166,8 +1273,8 @@
   border-color: var(--c-primary);
 }
 .cr-action-icon-btn.edit:hover {
-  color: var(--c-info);
-  border-color: var(--c-info);
+  color: var(--c-primary);
+  border-color: var(--c-primary);
 }
 .cr-action-icon-btn.danger:hover {
   color: var(--c-danger);
@@ -1219,6 +1326,39 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cr-flow-stats-header .eodw-stat[data-kind='jobs'] {
+  --kpi: var(--c-info);
+}
+.cr-flow-stats-header .eodw-stat[data-kind='timed'] {
+  --kpi: var(--c-success);
+}
+.cr-flow-stats-header .eodw-stat[data-kind='external'] {
+  --kpi: var(--text-secondary);
+}
+.cr-flow-stats-header .eodw-stat[data-kind='warn'] {
+  --kpi: var(--c-warning);
+}
+.cr-flow-stats-header .eodw-stat[data-kind='bad'] {
+  --kpi: var(--c-danger);
+}
+.cr-flow-stats-header .eodw-stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--kpi);
+  background-color: color-mix(in srgb, var(--kpi) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kpi) 28%, transparent);
+}
+.cr-flow-stats-header .eodw-stat-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
 .cr-flow-stats-header .eodw-stat[data-tone='warn'] {
   border-color: rgba(224, 165, 38, 0.45);
   background: rgba(224, 165, 38, 0.08);
@@ -1243,11 +1383,12 @@
 /* ── Main Pane ── */
 .cr-main-pane {
   flex: 1;
-  padding: 12px 16px 16px;
+  min-height: 0;
+  padding: 10px 16px 8px;
   display: flex;
   flex-direction: column;
   position: relative;
-  gap: 16px;
+  gap: 14px;
   box-sizing: border-box;
 }
 
@@ -1255,7 +1396,9 @@
 .cr-overview-content {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  gap: 14px;
   width: 100%;
   margin: 0;
   padding: 0;
@@ -2098,9 +2241,9 @@
   border-color: var(--cr-accent, #00875a);
 }
 .cr-tool-btn-text.follow-btn.is-active {
-  background-color: rgba(56, 189, 248, 0.15);
-  color: #0284c7;
-  border-color: #0284c7;
+  background-color: var(--c-primary-light);
+  color: var(--c-primary);
+  border-color: var(--c-primary);
 }
 
 /* Canvas Viewport */
@@ -2281,9 +2424,9 @@
   transition: all 0.2s ease;
 }
 .cr-flow-status-banner.following {
-  background: rgba(2, 132, 199, 0.14);
-  border: 1px solid rgba(2, 132, 199, 0.5);
-  color: #0284c7;
+  background: var(--c-primary-light);
+  border: 1px solid var(--c-primary);
+  color: var(--c-primary);
 }
 .cr-flow-status-banner.trace {
   background: rgba(99, 102, 241, 0.14);
@@ -2873,27 +3016,29 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 22px;
+  height: 24px;
   padding: 0 10px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  border-radius: 4px;
-  background: var(--cr-accent, #00875a);
-  color: #fff;
-  border: 1px solid transparent;
+  border-radius: 6px;
+  background-color: #006633;
+  color: #ffffff;
+  border: 1px solid #006633;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-sm);
   margin-left: 2px;
   line-height: 1;
   transition:
     background-color 0.15s ease,
+    border-color 0.15s ease,
     transform 0.1s ease,
     box-shadow 0.15s ease;
 }
 .cr-drawer-rerun-btn:hover:not(:disabled) {
-  background: #007048;
+  background-color: #005028;
+  border-color: #005028;
   transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-md);
 }
 .cr-drawer-rerun-btn:active:not(:disabled) {
   transform: translateY(0);
@@ -2931,8 +3076,22 @@
   cursor: pointer;
 }
 .cr-drawer-subtab.is-active {
-  color: var(--cr-accent);
-  border-bottom-color: var(--cr-accent);
+  color: var(--c-primary);
+  border-bottom-color: var(--c-primary);
+}
+.cr-drawer .cr-btn.primary {
+  background-color: #006633;
+  border: 1px solid #006633;
+  color: #ffffff;
+}
+.cr-drawer .cr-btn.primary:hover:not(:disabled) {
+  background-color: #005028;
+  border-color: #005028;
+}
+.cr-drawer .cr-btn.outline:hover:not(:disabled) {
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+  background: var(--c-primary-light);
 }
 .cr-drawer-body {
   flex: 1;
@@ -5939,8 +6098,43 @@
 
 /* ── Data tables: vertical scroll with a sticky header ── */
 .cr-jobs-table-wrap {
-  max-height: min(60vh, 520px);
+  flex: 1;
+  min-height: 180px;
+  height: auto;
+  max-height: none;
   overflow-y: auto;
+}
+.cr-job-info-col {
+  width: 34px;
+  padding: 9px 6px 9px 12px !important;
+}
+.cr-job-info-cell {
+  width: 34px;
+  padding: 8px 6px 8px 12px !important;
+  text-align: center;
+}
+.cr-job-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--cr-text-muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.cr-job-info-btn:hover,
+.cr-job-info-btn:focus-visible {
+  outline: none;
+  background-color: var(--cr-accent-tint, rgba(0, 102, 51, 0.1));
+  color: var(--c-primary, #006633);
+  border-color: rgba(0, 102, 51, 0.25);
 }
 .cr-history-scroll {
   max-height: min(60vh, 520px);
@@ -6286,41 +6480,57 @@
   min-height: calc(clamp(360px, 56vh, 600px) + 34px);
 }
 .cr-main-pane {
-  min-height: 620px;
+  min-height: 0;
 }
 
 /* Upload XML: filled in the app's primary colour; Refresh: a clear square button */
 .cr-cockpit button.cr-upload-btn.cr-upload-btn {
-  background: var(--c-primary);
-  border: 1px solid var(--c-primary);
+  background-color: #006633;
+  border: 1px solid #006633;
   color: #ffffff;
   font-weight: 600;
   box-shadow: var(--shadow-sm);
 }
 .cr-cockpit button.cr-upload-btn.cr-upload-btn:hover:not(:disabled) {
-  background: var(--c-primary-hover, var(--c-primary-dark));
-  border-color: var(--c-primary-hover, var(--c-primary-dark));
+  background-color: #005028;
+  border-color: #005028;
 }
+.cr-cockpit button.cr-files-btn.cr-files-btn,
 .cr-cockpit button.cr-refresh-btn.cr-refresh-btn {
   background: var(--bg-tertiary);
   border: 1px solid var(--border-secondary);
   color: var(--c-primary);
 }
+.cr-cockpit button.cr-files-btn.cr-files-btn:hover:not(:disabled),
 .cr-cockpit button.cr-refresh-btn.cr-refresh-btn:hover:not(:disabled) {
   background: var(--c-primary-light);
   border-color: var(--c-primary);
+  color: var(--c-primary);
 }
 
 /* Add Job */
 .cr-add-job-btn {
-  border-color: var(--c-primary, var(--cr-accent));
-  background-color: var(--c-primary-light, var(--cr-surface));
-  color: var(--c-primary, var(--cr-text));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid #006633;
+  background-color: #006633;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
   box-shadow: var(--shadow-sm);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 .cr-add-job-btn:hover {
-  background-color: var(--c-primary, var(--cr-surface-subtle));
-  color: var(--text-inverse, #ffffff);
+  background-color: #005028;
+  border-color: #005028;
+  color: #ffffff;
 }
 .cr-add-job-btn:focus-visible,
 .cr-toggle-pill-btn:focus-visible {
@@ -6345,7 +6555,8 @@
   background-color: var(--cr-surface-active);
 }
 .cr-toggle-pill-btn.is-active {
-  background-color: var(--c-primary, var(--cr-accent));
+  background-color: #006633;
+  border: 1px solid #006633;
   color: #ffffff;
   box-shadow: var(--shadow-sm);
 }
@@ -6376,3 +6587,1217 @@
     animation-duration: 2.5s;
   }
 }
+
+/* ── Cockpit page fit: Overview and Flow fill the screen without a page scroll; only the jobs table scrolls ── */
+
+/* .eodsch-section was a plain block, so the cockpit could never take "the rest of the screen" */
+.eodsch-section:has(> .cr-cockpit) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.eod-body:has(.cr-overview-content),
+.eod-body:has(.cr-flow-container) {
+  overflow-y: hidden;
+}
+.cr-cockpit .cr-main-pane {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.cr-cockpit .cr-overview-content {
+  min-height: 0;
+  gap: 10px;
+}
+.cr-cockpit .cr-flow-container {
+  min-height: 0;
+}
+/* the table panel ends above the bottom edge: a clear empty gap under it */
+.eod-body:has(.cr-overview-content) {
+  padding-bottom: 28px;
+}
+.cr-cockpit .cr-main-pane {
+  padding-bottom: 0;
+}
+
+/* the jobs panel is as tall as its rows (no empty card under a few rows) up to what is left of the screen; beyond that
+   the rows scroll inside it (sticky header, range label at the bottom) */
+.cr-cockpit .cr-jobs-section {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.cr-cockpit .cr-jobs-panel {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.cr-cockpit .cr-jobs-table-wrap {
+  flex: 0 1 auto;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  overflow-y: auto;
+}
+
+/* ── Overview KPI cards ── */
+.cr-overview-kpi-row {
+  gap: 12px;
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+.cr-overview-kpi-row .cr-kpi-tile {
+  --kpi: var(--c-primary);
+  min-width: 0;
+  padding: 12px 16px;
+  gap: 12px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+}
+.cr-overview-kpi-row .cr-kpi-tile:has(.cr-kpi-icon-box.total) {
+  --kpi: var(--c-info);
+}
+.cr-overview-kpi-row .cr-kpi-tile:has(.cr-kpi-icon-box.completed) {
+  --kpi: var(--c-success);
+}
+.cr-overview-kpi-row .cr-kpi-tile:has(.cr-kpi-icon-box.failed) {
+  --kpi: var(--c-danger);
+}
+.cr-overview-kpi-row .cr-kpi-tile:has(.cr-kpi-icon-box.running) {
+  --kpi: var(--c-warning);
+}
+.cr-overview-kpi-row .cr-kpi-tile:has(.cr-kpi-icon-box.hold) {
+  --kpi: var(--c-primary);
+}
+.cr-overview-kpi-row .cr-kpi-tile:has(.cr-kpi-icon-box.waiting) {
+  --kpi: var(--text-secondary);
+}
+.cr-overview-kpi-row .cr-kpi-tile:hover {
+  box-shadow: var(--shadow-sm);
+}
+.cr-overview-kpi-row .cr-kpi-icon-box {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--kpi) 16%, transparent);
+  color: var(--kpi);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kpi) 28%, transparent);
+}
+.cr-overview-kpi-row .cr-kpi-label {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+}
+.cr-overview-kpi-row .cr-kpi-val {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--kpi);
+}
+
+/* ── Flow tab summary cards (same look as the Overview KPI cards) ── */
+.cr-cockpit .cr-flow-container .cr-flow-stats-header {
+  flex-shrink: 0;
+  padding: 12px 12px 4px;
+  background: transparent;
+  border-bottom: 0;
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stats {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat {
+  --kpi: var(--c-primary);
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+  background: var(--surface-primary);
+  box-shadow: var(--shadow-sm);
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat[data-kind='jobs'] {
+  --kpi: var(--c-info);
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat[data-kind='timed'] {
+  --kpi: var(--c-success);
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat[data-kind='external'] {
+  --kpi: var(--text-secondary);
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat[data-kind='warn'] {
+  --kpi: var(--c-warning);
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat[data-kind='bad'] {
+  --kpi: var(--c-danger);
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: var(--kpi);
+  background-color: color-mix(in srgb, var(--kpi) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kpi) 28%, transparent);
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-items: flex-start;
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat-label {
+  order: -1;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  color: var(--text-secondary);
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat-value {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.05;
+  margin-top: 2px;
+  color: var(--kpi);
+}
+
+/* History tab: search box sits before the Refresh / switch buttons */
+.cr-history-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* History tab status badges: same solid pill as the Leave Management status badges */
+.cr-history-table .cr-status-badge {
+  justify-content: center;
+  min-width: 90px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background-color: var(--text-secondary-solid, #64748b);
+}
+.cr-history-table .cr-status-badge.finished,
+.cr-history-table .cr-status-badge.done,
+.cr-history-table .cr-status-badge.success,
+.cr-history-table .cr-status-badge.succeeded,
+.cr-history-table .cr-status-badge.completed,
+.cr-history-table .cr-status-badge.complete,
+.cr-history-table .cr-status-badge.ok {
+  background-color: var(--c-primary);
+}
+.cr-history-table .cr-status-badge.running {
+  background-color: var(--c-info);
+}
+.cr-history-table .cr-status-badge.failed,
+.cr-history-table .cr-status-badge.needs-attention,
+.cr-history-table .cr-status-badge.error,
+.cr-history-table .cr-status-badge.notok,
+.cr-history-table .cr-status-badge.killed,
+.cr-history-table .cr-status-badge.aborted,
+.cr-history-table .cr-status-badge.timed-out,
+.cr-history-table .cr-status-badge.timed_out {
+  background-color: var(--c-danger);
+}
+.cr-history-table .cr-status-badge.paused,
+.cr-history-table .cr-status-badge.on-hold {
+  background-color: var(--c-warning);
+}
+.cr-history-table .cr-status-badge.cancelled,
+.cr-history-table .cr-status-badge.canceled {
+  background-color: #7f1d1d;
+  color: #ffffff;
+}
+
+/* Run detail popup (History > View): status chips use the same solid pill as the history table badges */
+.cr-run-detail-modal .eodsch-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 90px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background-color: #64748b;
+}
+.cr-run-detail-modal .eodsch-chip.eodsch-tone-good {
+  border: 0;
+  color: #fff;
+  background-color: var(--c-primary);
+}
+.cr-run-detail-modal .eodsch-chip.eodsch-tone-bad {
+  border: 0;
+  color: #fff;
+  background-color: var(--c-danger);
+}
+.cr-run-detail-modal .eodsch-chip.eodsch-tone-run {
+  border: 0;
+  color: #fff;
+  background-color: var(--c-info);
+}
+.cr-run-detail-modal .eodsch-chip.eodsch-tone-wait {
+  border: 0;
+  color: #fff;
+  background-color: var(--c-warning);
+}
+.cr-run-detail-modal .eodsch-chip.eodsch-tone-off,
+.cr-run-detail-modal .eodsch-chip.eodsch-tone-idle {
+  border: 0;
+  color: #fff;
+  background-color: #64748b;
+}
+
+/* ── First-run setup of a newly created environment (SetupProgress) ── */
+.cr-setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  /* same side margins, padding and radius as the file card above it, so the two line up */
+  margin: 0 16px 10px;
+  padding: 12px 18px;
+  background: var(--cr-surface);
+  border: 1px solid var(--cr-border);
+  border-radius: 10px;
+}
+.cr-setup-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cr-setup-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.cr-setup-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--text-secondary);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+}
+.cr-setup-step.is-current {
+  color: var(--text-primary);
+}
+.cr-setup-step.is-current .cr-setup-dot {
+  color: var(--c-primary);
+  background: var(--c-primary-light);
+  border-color: var(--c-primary);
+}
+.cr-setup-step.is-done .cr-setup-dot {
+  color: #fff;
+  background: var(--c-primary);
+  border-color: var(--c-primary);
+}
+.cr-setup-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.cr-setup-hint {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.cr-setup-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* While the first-run setup strip is shown it takes height: the jobs panel shrinks to what is left (its rows scroll inside),
+   so the table is never cut off and the page still has no vertical scroll */
+.cr-cockpit:has(.cr-setup) .cr-jobs-panel {
+  min-height: 0;
+}
+
+/* Flow tab while the first-run setup strip is shown: the strip and the cards take height, so the graph area shrinks to what is left
+   (it is pannable and zoomable), the summary cards are a little more compact, and the container ends above the bottom edge */
+.cr-cockpit:has(.cr-setup) .cr-rf-wrap,
+.cr-cockpit:has(.cr-setup) .cr-rf-wrap .jsv-flow {
+  min-height: 160px;
+}
+.cr-cockpit:has(.cr-setup) .cr-flow-container .cr-flow-stats-header .eodw-stat {
+  padding: 8px 14px;
+}
+.cr-cockpit:has(.cr-setup) .cr-flow-container .cr-flow-stats-header .eodw-stat-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+.cr-cockpit:has(.cr-setup) .cr-flow-container .cr-flow-stats-header .eodw-stat-value {
+  font-size: 22px;
+}
+.eod-body:has(.cr-setup):has(.cr-flow-container) {
+  padding-bottom: 16px;
+}
+
+/* Switching the workflow file: a skeleton covers the main pane while the new file loads */
+.cr-main-pane > .cr-switch-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  padding: inherit;
+  background: var(--bg-secondary);
+}
+
+/* Flow tab, with or without the setup strip: the graph takes what is left under the summary cards and the "Problems to fix" list.
+   The list scrolls inside a limited height, so a long list never pushes the graph out of the page; the container ends above the bottom edge */
+.cr-cockpit .cr-flow-container .cr-rf-wrap,
+.cr-cockpit .cr-flow-container .cr-rf-wrap .jsv-flow {
+  min-height: 200px;
+}
+.cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-problems ul {
+  max-height: 84px;
+  overflow-y: auto;
+}
+.eod-body:has(.cr-flow-container) {
+  padding-bottom: 16px;
+}
+
+/* ── Jobs table: status badge in the same solid pill as the History tab badges ── */
+.cr-jobs-table .cr-job-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 90px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background-color: #64748b;
+}
+.cr-jobs-table .cr-job-status-pill.status-done,
+.cr-jobs-table .cr-job-status-pill.status-success,
+.cr-jobs-table .cr-job-status-pill.status-succeeded,
+.cr-jobs-table .cr-job-status-pill.status-finished,
+.cr-jobs-table .cr-job-status-pill.status-completed {
+  background-color: var(--c-primary);
+}
+.cr-jobs-table .cr-job-status-pill.status-running {
+  background-color: var(--c-info);
+}
+.cr-jobs-table .cr-job-status-pill.status-failed,
+.cr-jobs-table .cr-job-status-pill.status-error,
+.cr-jobs-table .cr-job-status-pill.status-killed {
+  background-color: var(--c-danger);
+}
+.cr-jobs-table .cr-job-status-pill.status-on-hold,
+.cr-jobs-table .cr-job-status-pill.status-hold {
+  background-color: var(--c-warning);
+}
+.cr-jobs-table .cr-job-status-pill.status-cancelled,
+.cr-jobs-table .cr-job-status-pill.status-canceled {
+  background-color: #7f1d1d;
+  color: #fca5a5;
+}
+
+/* ── Overview summary cards (Job Status Trend, Run Status, Application Status) ── */
+.cr-overview-middle-grid {
+  gap: 12px;
+}
+.cr-overview-middle-grid > .cr-card {
+  min-width: 0;
+  padding: 14px 16px;
+  background-color: var(--surface-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+}
+.cr-overview-middle-grid .cr-card-header {
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-primary);
+}
+.cr-overview-middle-grid .cr-card-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cr-overview-middle-grid .cr-card-icon-title {
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  padding: 7px;
+  border-radius: 9px;
+  color: var(--c-primary);
+  background-color: color-mix(in srgb, var(--c-primary) 12%, transparent);
+}
+.cr-overview-middle-grid .cr-card-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+/* trend */
+.cr-overview-middle-grid .cr-grid-line {
+  stroke: var(--border-primary);
+}
+.cr-overview-middle-grid .cr-trend-legend {
+  gap: 16px;
+  border-top: 1px solid var(--border-primary);
+}
+/* run status: a thicker ring and a list of facts with dividers */
+.cr-overview-middle-grid .cr-run-status-body {
+  padding: 4px 0 0;
+  gap: 22px;
+}
+.cr-overview-middle-grid .cr-ring-bg,
+.cr-overview-middle-grid .cr-ring-progress {
+  stroke-width: 11px;
+}
+.cr-overview-middle-grid .cr-ring-pct {
+  font-size: 26px;
+  line-height: 1.05;
+}
+.cr-overview-middle-grid .cr-ring-done-lbl {
+  font-size: 10px;
+  text-transform: uppercase;
+}
+.cr-overview-middle-grid .cr-rs-meta-list {
+  gap: 0;
+  min-width: 0;
+}
+.cr-overview-middle-grid .cr-rs-row {
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border-primary);
+}
+.cr-overview-middle-grid .cr-rs-row:last-child {
+  border-bottom: 0;
+}
+.cr-overview-middle-grid .cr-rs-key {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.cr-overview-middle-grid .cr-rs-val {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* application status: sticky header, calmer rows, a thicker bar */
+.cr-overview-middle-grid .cr-app-table-wrapper {
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+.cr-overview-middle-grid .cr-app-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 8px;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background-color: var(--surface-primary);
+  border-bottom: 1px solid var(--border-primary);
+}
+.cr-overview-middle-grid .cr-app-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--border-primary);
+}
+.cr-overview-middle-grid .cr-app-row:hover {
+  background-color: var(--bg-hover);
+}
+.cr-overview-middle-grid .cr-group-dot {
+  width: 8px;
+  height: 8px;
+}
+.cr-overview-middle-grid .cr-group-bar-track {
+  height: 8px;
+  background-color: var(--bg-tertiary);
+}
+.cr-overview-middle-grid .cr-group-bar-pct {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Overview summary cards: new layout (Run Status first and compact, a wide trend chart, Application Status as a list) ──
+   colours, data and behaviour are the existing ones; only the arrangement changed */
+.cr-overview-middle-grid {
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-auto-rows: 250px;
+}
+.cr-overview-middle-grid > .cr-card {
+  overflow: hidden;
+  min-height: 0;
+}
+.cr-overview-middle-grid > .cr-run-status-card { order: 1; }
+.cr-overview-middle-grid > .cr-trend-card { order: 2; }
+.cr-overview-middle-grid > .cr-app-status-card { order: 3; }
+
+/* Run Status: ring on the left, the facts as small labelled blocks on the right, the status spread underneath */
+.cr-overview-middle-grid .cr-run-status-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  padding: 0;
+}
+.cr-overview-middle-grid .cr-rs-meta-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+.cr-overview-middle-grid .cr-rs-row {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 0;
+  border-bottom: 0;
+  min-width: 0;
+}
+.cr-overview-middle-grid .cr-rs-row:first-child {
+  grid-column: 1 / -1;
+}
+.cr-overview-middle-grid .cr-rs-key {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.cr-overview-middle-grid .cr-rs-val {
+  max-width: 100%;
+  font-size: 13px;
+}
+.cr-rs-dist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-primary);
+}
+.cr-rs-dist-bar {
+  display: flex;
+  height: 8px;
+  gap: 2px;
+  border-radius: 999px;
+  overflow: hidden;
+  background-color: var(--bg-tertiary);
+}
+.cr-rs-seg.done,
+.cr-rs-dot.done { background-color: var(--cr-st-done); }
+.cr-rs-seg.failed,
+.cr-rs-dot.failed { background-color: var(--cr-st-failed); }
+.cr-rs-seg.running,
+.cr-rs-dot.running { background-color: var(--cr-st-running); }
+.cr-rs-seg.hold,
+.cr-rs-dot.hold { background-color: var(--cr-st-hold); }
+.cr-rs-seg.waiting,
+.cr-rs-dot.waiting { background-color: var(--cr-st-waiting); }
+.cr-rs-dist-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.cr-rs-dist-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cr-rs-dist-item b {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.cr-rs-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+/* Job Status Trend: the legend moves up beside the title and the chart takes the rest of the card */
+.cr-overview-middle-grid > .cr-trend-card {
+  position: relative;
+}
+.cr-overview-middle-grid > .cr-trend-card .cr-trend-legend {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cr-overview-middle-grid > .cr-trend-card .cr-trend-chart-body {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+/* Application Status: one row per group (name and counts, then the progress bar) instead of a three-column table */
+.cr-overview-middle-grid .cr-app-table-wrapper {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.cr-overview-middle-grid .cr-app-table,
+.cr-overview-middle-grid .cr-app-table tbody {
+  display: block;
+  width: 100%;
+}
+.cr-overview-middle-grid .cr-app-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.cr-overview-middle-grid .cr-app-table tr.cr-app-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--border-primary);
+}
+.cr-overview-middle-grid .cr-app-table tr.cr-app-row:last-child {
+  border-bottom: 0;
+}
+.cr-overview-middle-grid .cr-app-table tr.cr-app-row td {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+.cr-overview-middle-grid .cr-app-table tr.cr-app-row td:nth-child(2) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.cr-overview-middle-grid .cr-app-table .cr-group-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cr-overview-middle-grid .cr-app-table .cr-group-cell b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Run Status ring of a finished run with a failed job, and the skipped share of the status bar */
+.cr-ring-progress.failed {
+  stroke: var(--cr-st-failed);
+}
+.cr-rs-seg.skipped,
+.cr-rs-dot.skipped { background-color: var(--text-muted); }
+
+/* Run Status ring split by outcome, and the separate message about how the run went */
+.cr-ring-seg {
+  fill: none;
+  stroke-linecap: butt;
+  transition: stroke-dasharray 0.4s ease;
+}
+.cr-ring-seg.done { stroke: var(--cr-st-done); }
+.cr-ring-seg.failed { stroke: var(--cr-st-failed); }
+.cr-ring-seg.skipped { stroke: var(--text-muted); }
+.cr-ring-seg.running { stroke: var(--cr-st-running); }
+.cr-overview-middle-grid .cr-ring-seg { stroke-width: 11px; }
+.cr-rs-outcome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cr-rs-outcome.is-failed {
+  background-color: var(--cr-st-failed-bg);
+  color: var(--cr-st-failed-fg);
+}
+.cr-rs-outcome.is-done {
+  background-color: var(--cr-st-done-bg);
+  color: var(--cr-st-done-fg);
+}
+
+/* the outcome message under the Run Status body needs a little more height, and a slightly smaller ring */
+.cr-overview-middle-grid {
+  grid-auto-rows: 292px;
+}
+.cr-overview-middle-grid .cr-ring-wrapper,
+.cr-overview-middle-grid .cr-ring-svg {
+  width: 112px;
+  height: 112px;
+}
+
+/* Job Status Trend: one tooltip per bar (time window, completed, failed, running) */
+.cr-trend-chart-body {
+  position: relative;
+  overflow: visible;
+}
+.cr-trend-tip {
+  position: absolute;
+  z-index: 6;
+  min-width: 128px;
+  padding: 8px 10px;
+  transform: translate(12px, calc(-100% - 10px));
+  pointer-events: none;
+  font-size: 11px;
+  color: var(--text-secondary);
+  background-color: var(--surface-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+}
+.cr-trend-tip.is-left {
+  transform: translate(calc(-100% - 12px), calc(-100% - 10px));
+}
+.cr-trend-tip-time {
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.cr-trend-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.6;
+}
+.cr-trend-tip-row b {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.cr-rs-dist-n {
+  color: var(--text-muted);
+}
+
+/* Run Status ring: the ring with its slices named just outside it (RunRing), and a wider Run Status card to hold them */
+.cr-overview-middle-grid {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.cr-rr {
+  position: relative;
+  width: 232px;
+  height: 132px;
+  flex-shrink: 0;
+}
+.cr-rr-svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 108px;
+  height: 108px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+.cr-rr .cr-ring-bg,
+.cr-rr .cr-ring-seg {
+  stroke-width: 11px;
+}
+.cr-rr .cr-ring-seg {
+  cursor: default;
+}
+.cr-rr-lbl {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cr-rr-lbl.is-r {
+  align-items: flex-start;
+  transform: translate(0, -50%);
+}
+.cr-rr-lbl.is-l {
+  align-items: flex-end;
+  transform: translate(-100%, -50%);
+}
+.cr-rr-pct {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cr-rr-pct.done { color: var(--cr-st-done-fg); }
+.cr-rr-pct.failed { color: var(--cr-st-failed-fg); }
+.cr-rr-pct.skipped { color: var(--text-secondary); }
+.cr-rr-pct.running { color: var(--cr-st-running-fg); }
+.cr-leg-dot.skipped { background-color: var(--text-muted); }
+.cr-rr .cr-ring-center {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.cr-trend-tip {
+  white-space: nowrap;
+}
+
+/* ── Timeline tab: new layout ──
+   summary cards, the slowest jobs as ranked meters, a Gantt chart with status colours and a sticky job column, and a legend.
+   The tab fills the screen like the other tabs; only the Gantt rows scroll. */
+.eod-body:has(.cr-timeline-content),
+.eod-body:has(.cr-timeline-empty) {
+  overflow-y: hidden;
+  padding-bottom: 16px;
+}
+.cr-cockpit .cr-timeline-content {
+  flex: 1;
+  min-height: 0;
+  background-color: var(--surface-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.cr-timeline-content .cr-timeline-summary {
+  align-items: stretch;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-primary);
+}
+.cr-timeline-content .cr-tl-stat {
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 14px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: 10px;
+}
+.cr-tl-stat-icon {
+  --tl: var(--c-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--tl);
+  background-color: color-mix(in srgb, var(--tl) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tl) 28%, transparent);
+}
+.cr-tl-stat.is-jobs .cr-tl-stat-icon { --tl: var(--c-info); }
+.cr-tl-stat.is-chain .cr-tl-stat-icon { --tl: var(--c-warning); }
+.cr-tl-stat-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cr-timeline-content .cr-tl-stat-text b {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.cr-timeline-content .cr-tl-stat-text span {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.cr-timeline-content .cr-tl-controls-right {
+  align-self: center;
+  gap: 10px;
+}
+
+/* slowest jobs */
+.cr-timeline-content .cr-tl-slowest-bar {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px 12px;
+  background-color: transparent;
+  border-bottom: 1px solid var(--border-primary);
+  overflow: visible;
+}
+.cr-timeline-content .cr-tl-slow-heading {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.cr-timeline-content .cr-tl-slow-chips {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.cr-timeline-content .cr-tl-slow-pill {
+  --bar: var(--cr-st-done);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 7px 10px;
+  min-width: 0;
+  text-align: left;
+  background-color: var(--surface-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
+}
+.cr-timeline-content .cr-tl-slow-pill:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-primary);
+}
+.cr-timeline-content .cr-tl-slow-pill.st-failed,
+.cr-timeline-content .cr-tl-slow-pill.st-error,
+.cr-timeline-content .cr-tl-slow-pill.st-killed { --bar: var(--cr-st-failed); }
+.cr-timeline-content .cr-tl-slow-pill.st-running,
+.cr-timeline-content .cr-tl-slow-pill.st-active { --bar: var(--cr-st-running); }
+.cr-timeline-content .cr-tl-slow-pill.st-on-hold { --bar: var(--cr-st-hold); }
+.cr-tl-slow-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background-color: var(--bg-tertiary);
+}
+.cr-timeline-content .cr-tl-slow-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: monospace;
+  font-weight: 600;
+}
+.cr-timeline-content .cr-tl-slow-pill b {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.cr-tl-slow-meter {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 99px;
+  background-color: var(--bg-tertiary);
+  overflow: hidden;
+}
+.cr-tl-slow-meter i {
+  display: block;
+  width: var(--w, 0%);
+  height: 100%;
+  border-radius: 99px;
+  background-color: var(--bar);
+}
+
+/* Gantt */
+.cr-timeline-content .cr-tl-scroll {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.cr-timeline-content .cr-tl-axis {
+  height: 32px;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-primary);
+}
+.cr-timeline-content .cr-tl-axis-label,
+.cr-timeline-content .cr-tl-row-label {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  width: 240px;
+  background-color: inherit;
+  border-right: 1px solid var(--border-primary);
+}
+.cr-timeline-content .cr-tl-axis-label {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.cr-timeline-content .cr-tl-tick {
+  top: 9px;
+  color: var(--text-secondary);
+}
+.cr-timeline-content .cr-tl-row {
+  height: 32px;
+  background-color: var(--surface-primary);
+  border-bottom: 1px solid var(--border-primary);
+}
+.cr-timeline-content .cr-tl-row:nth-child(even) {
+  background-color: var(--bg-secondary);
+}
+.cr-timeline-content .cr-tl-row:hover {
+  background-color: var(--bg-hover);
+}
+.cr-timeline-content .cr-tl-row.is-sel {
+  background-color: var(--c-primary-light);
+}
+.cr-timeline-content .cr-tl-row-label {
+  gap: 8px;
+  padding: 0 14px;
+  font-size: 11.5px;
+}
+.cr-timeline-content .cr-tl-grid-col {
+  background-color: var(--border-primary);
+  opacity: 0.7;
+}
+.cr-timeline-content .cr-tl-bar {
+  --bar: var(--cr-st-done);
+  top: 7px;
+  height: 18px;
+  border-radius: 6px;
+  background-color: var(--bar);
+}
+.cr-timeline-content .cr-tl-bar.st-failed,
+.cr-timeline-content .cr-tl-bar.st-error,
+.cr-timeline-content .cr-tl-bar.st-killed,
+.cr-timeline-content .cr-tl-bar.st-notok { --bar: var(--cr-st-failed); }
+.cr-timeline-content .cr-tl-bar.st-running,
+.cr-timeline-content .cr-tl-bar.st-active,
+.cr-timeline-content .cr-tl-bar.st-queued { --bar: var(--cr-st-running); }
+.cr-timeline-content .cr-tl-bar.st-on-hold,
+.cr-timeline-content .cr-tl-bar.st-hold { --bar: var(--cr-st-hold); }
+.cr-timeline-content .cr-tl-bar.st-waiting,
+.cr-timeline-content .cr-tl-bar.st-skipped,
+.cr-timeline-content .cr-tl-bar.st-cancelled { --bar: var(--cr-st-waiting); }
+.cr-timeline-content .cr-tl-bar.hot {
+  border: 0;
+  box-shadow: 0 0 0 2px var(--surface-primary), 0 0 0 3.5px var(--c-info);
+}
+.cr-timeline-content .cr-tl-duration-label {
+  top: 9px;
+  color: var(--text-secondary);
+}
+
+/* hover card: the same card look as the other chart tooltips */
+.cr-timeline-content .cr-tl-hover-card {
+  background-color: var(--surface-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+  color: var(--text-secondary);
+}
+.cr-timeline-content .cr-tl-hover-card b {
+  color: var(--text-primary);
+}
+
+/* legend */
+.cr-tl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 8px 16px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-primary);
+}
+.cr-tl-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cr-tl-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background-color: var(--cr-st-done);
+}
+.cr-tl-key.st-failed { background-color: var(--cr-st-failed); }
+.cr-tl-key.st-running { background-color: var(--cr-st-running); }
+.cr-tl-key.st-on-hold { background-color: var(--cr-st-hold); }
+.cr-tl-key.st-waiting { background-color: var(--cr-st-waiting); }
+.cr-tl-key.hot {
+  background-color: transparent;
+  box-shadow: 0 0 0 1.5px var(--c-info);
+}
+
+/* Timeline: the hover card next to the pointer, and a chart that stays tidy when scrolled sideways */
+.cr-timeline-content .cr-tl-hover-card {
+  right: auto;
+  bottom: auto;
+  min-width: 190px;
+  max-width: 260px;
+  padding: 8px 10px;
+}
+.cr-timeline-content .cr-tl-hc-meta {
+  color: var(--text-primary);
+}
+/* the axis and the rows are as wide as the track, so their backgrounds, stripes and borders run the whole way across */
+.cr-timeline-content .cr-tl-axis,
+.cr-timeline-content .cr-tl-rows {
+  width: max-content;
+  min-width: 100%;
+}
+.cr-timeline-content .cr-tl-row {
+  width: 100%;
+}
+/* the job column keeps its place with a soft edge, and the first tick is not hidden behind it */
+.cr-timeline-content .cr-tl-row-label,
+.cr-timeline-content .cr-tl-axis-label {
+  box-shadow: 1px 0 0 var(--border-primary), 8px 0 10px -8px rgba(0, 0, 0, 0.18);
+}
+.cr-timeline-content .cr-tl-tick:first-child {
+  transform: none;
+  padding-left: 8px;
+}
+.cr-timeline-content .cr-tl-track,
+.cr-timeline-content .cr-tl-axis-track {
+  flex: 1 0 auto;
+}
+/* the label of a bar that ends near the right edge sits before the bar instead of running past the chart */
+.cr-timeline-content .cr-tl-duration-label.is-before {
+  text-align: right;
+}
+.cr-timeline-content .cr-tl-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-secondary) transparent;
+}
+
+/* Jobs table status pill: coloured by the group the job is counted in (the same grouping as the cards and filters) */
+.cr-jobs-table .cr-job-status-pill.bucket-done { background-color: var(--c-primary); color: #fff; }
+.cr-jobs-table .cr-job-status-pill.bucket-failed { background-color: var(--c-danger); color: #fff; }
+.cr-jobs-table .cr-job-status-pill.bucket-running { background-color: var(--c-info); color: #fff; }
+.cr-jobs-table .cr-job-status-pill.bucket-hold { background-color: var(--c-warning); color: #fff; }
+.cr-jobs-table .cr-job-status-pill.bucket-waiting,
+.cr-jobs-table .cr-job-status-pill.bucket-skipped { background-color: #64748b; color: #fff; }
+.cr-jobs-table .cr-job-status-pill.state-cancelled { background-color: #7f1d1d; color: #fca5a5; }

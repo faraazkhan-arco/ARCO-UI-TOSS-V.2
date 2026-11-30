@@ -1,8 +1,16 @@
 import React, { useState, useRef, useMemo } from 'react';
+import Select from '@components/forms/Select/Select';
 import { CockpitIcon } from './IconSprite';
 import { runBars, criticalChain, tickStep, clock, dur, wall } from './timelineUtils';
 import { getGroupColor } from './cockpitData';
 import './CockpitTimeline.css';
+
+import { jobBucket, normalizeJobState } from './cockpitUtils';
+// the class of a status in the chart colours: done, failed, running, on-hold, waiting or skipped
+const bucketClass = (status) => {
+  const b = jobBucket(status);
+  return b === 'hold' ? 'on-hold' : b;
+};
 
 export function CockpitTimeline({
   run,
@@ -16,6 +24,7 @@ export function CockpitTimeline({
   const [order, setOrder] = useState('start');
   const [showCriticalOnly, setShowCriticalOnly] = useState(true);
   const [hoveredJob, setHoveredJob] = useState(null);
+  const [hoverPos, setHoverPos] = useState({ x: 0, y: 0 }); // where the pointer is, in the window
   const scrollRef = useRef(null);
 
   const defIndex = useMemo(
@@ -36,6 +45,7 @@ export function CockpitTimeline({
       .map((b) => ({
         name: b.name,
         duration: dur(b.end - b.start),
+        ms: b.end - b.start,
         status: b.status,
       }));
   }, [rawBars]);
@@ -97,38 +107,56 @@ export function CockpitTimeline({
     <div className="cr-timeline-content">
       {/* ── Summary Strip ── */}
       <div className="cr-timeline-summary">
-        <div className="cr-tl-stat">
-          <b>{clock(total)}</b>
-          <span>{run?.ended_at ? 'run took' : 'so far'}</span>
+        <div className="cr-tl-stat is-time">
+          <span className="cr-tl-stat-icon" aria-hidden="true">
+            <CockpitIcon name="i-waiting" className="sm" />
+          </span>
+          <div className="cr-tl-stat-text">
+            <b>{clock(total)}</b>
+            <span>{run?.ended_at ? 'run took' : 'so far'}</span>
+          </div>
         </div>
-        <div className="cr-tl-stat">
-          <b>{rawBars.length}</b>
-          <span>jobs started{notStarted > 0 ? `, ${notStarted} not yet` : ''}</span>
+        <div className="cr-tl-stat is-jobs">
+          <span className="cr-tl-stat-icon" aria-hidden="true">
+            <CockpitIcon name="i-play" className="sm" />
+          </span>
+          <div className="cr-tl-stat-text">
+            <b>{rawBars.length}</b>
+            <span>jobs started{notStarted > 0 ? `, ${notStarted} not yet` : ''}</span>
+          </div>
         </div>
         {chain.names.length > 0 && (
-          <div className="cr-tl-stat" title="The jobs that decided the duration of the run">
-            <b>{chain.names.length}</b>
-            <span>
-              in the critical chain · {clock(chain.busyMs)} busy
-              {chain.gapMs > 1000 ? ` · ${clock(chain.gapMs)} waiting between them` : ''}
+          <div className="cr-tl-stat is-chain" title="The jobs that decided the duration of the run">
+            <span className="cr-tl-stat-icon" aria-hidden="true">
+              <CockpitIcon name="i-alert" className="sm" />
             </span>
+            <div className="cr-tl-stat-text">
+              <b>{chain.names.length}</b>
+              <span>
+                in the critical chain · {clock(chain.busyMs)} busy
+                {chain.gapMs > 1000 ? ` · ${clock(chain.gapMs)} waiting between them` : ''}
+              </span>
+            </div>
           </div>
         )}
 
         <span className="cr-spacer" />
 
         <div className="cr-tl-controls-right">
-          <label className="cr-tl-label-toggle">
-            Order
-            <select
-              className="cr-select sm"
+          <div className="cr-tl-label-toggle">
+            <span>Order</span>
+            <Select
               value={order}
-              onChange={(e) => setOrder(e.target.value)}
-            >
-              <option value="start">By start time</option>
-              <option value="longest">Longest first</option>
-            </select>
-          </label>
+              onChange={(val) => setOrder(val)}
+              width="150px"
+              className="cr-run-switch-select"
+              placeholder="Order…"
+              options={[
+                { value: 'start', label: 'By start time' },
+                { value: 'longest', label: 'Longest first' },
+              ]}
+            />
+          </div>
 
           <label className="cr-tl-checkbox">
             <input
@@ -178,17 +206,22 @@ export function CockpitTimeline({
 
       {/* ── Slowest Row ── */}
       <div className="cr-tl-slowest-bar">
-        <span className="cr-tl-slow-heading">SLOWEST</span>
+        <span className="cr-tl-slow-heading">Slowest jobs</span>
         <div className="cr-tl-slow-chips">
-          {slowestJobs.map((b) => (
+          {slowestJobs.map((b, i) => (
             <button
               key={b.name}
               type="button"
-              className="cr-tl-slow-pill"
+              className={`cr-tl-slow-pill st-${bucketClass(b.status)}`}
+              style={{ '--w': `${Math.max(4, Math.round((b.ms / Math.max(1, slowestJobs[0].ms)) * 100))}%` }}
               onClick={() => onSelectJob(b.name)}
             >
+              <span className="cr-tl-slow-rank">{i + 1}</span>
               <span className="cr-tl-slow-name">{b.name}</span>
               <b>{b.duration}</b>
+              <span className="cr-tl-slow-meter" aria-hidden="true">
+                <i />
+              </span>
             </button>
           ))}
         </div>
@@ -233,21 +266,19 @@ export function CockpitTimeline({
                     onSelectJob(b.name);
                   }
                 }}
-                onMouseEnter={() => setHoveredJob(b)}
+                onMouseEnter={(e) => {
+                  setHoveredJob(b);
+                  setHoverPos({ x: e.clientX, y: e.clientY });
+                }}
+                onMouseMove={(e) => setHoverPos({ x: e.clientX, y: e.clientY })}
                 onMouseLeave={() => setHoveredJob(null)}
               >
                 <div className="cr-tl-row-label">
                   <CockpitIcon
                     name={
-                      b.status === 'Done'
-                        ? 'i-done'
-                        : b.status === 'Running'
-                          ? 'i-running'
-                          : b.status === 'On hold'
-                            ? 'i-hold'
-                            : b.status === 'Failed'
-                              ? 'i-failed'
-                              : 'i-waiting'
+                      { done: 'i-done', running: 'i-running', hold: 'i-hold', failed: 'i-failed', skipped: 'i-skipped' }[
+                        jobBucket(b.status)
+                      ] || 'i-waiting'
                     }
                     className="xs"
                   />
@@ -270,7 +301,7 @@ export function CockpitTimeline({
 
                   {/* Horizontal Gantt bar */}
                   <span
-                    className={`cr-tl-bar st-${b.status.toLowerCase().replace(/\s+/g, '-')} ${hot ? 'hot' : ''}`}
+                    className={`cr-tl-bar st-${bucketClass(b.status)} ${hot ? 'hot' : ''}`}
                     style={{
                       left: `${left}%`,
                       width: `max(${width}%, 8px)`,
@@ -279,8 +310,12 @@ export function CockpitTimeline({
 
                   {/* Duration label */}
                   <span
-                    className="cr-tl-duration-label"
-                    style={{ left: `calc(${left + width}% + 8px)` }}
+                    className={`cr-tl-duration-label${left + width > 82 ? ' is-before' : ''}`}
+                    style={
+                      left + width > 82
+                        ? { right: `calc(${100 - left}% + 8px)` }
+                        : { left: `calc(${left + width}% + 8px)` }
+                    }
                   >
                     {text}
                   </span>
@@ -292,16 +327,32 @@ export function CockpitTimeline({
 
         {/* Hover Tooltip Popup */}
         {hoveredJob && (
-          <div className="cr-tl-hover-card">
+          <div
+            className="cr-tl-hover-card"
+            style={{
+              left: Math.min(hoverPos.x + 16, window.innerWidth - 260),
+              top: Math.min(hoverPos.y + 16, window.innerHeight - 110),
+            }}
+          >
             <b>{hoveredJob.name}</b>
             <div className="cr-tl-hc-meta">
-              {hoveredJob.status} · {dur(hoveredJob.end - hoveredJob.start)}
+              {normalizeJobState(hoveredJob.status).label} · {dur(hoveredJob.end - hoveredJob.start)}
             </div>
             <div className="cr-tl-hc-sub">
               started {wall(hoveredJob.start)}, ended {wall(hoveredJob.end)}
             </div>
           </div>
         )}
+      </div>
+
+      {/* ── Legend ── */}
+      <div className="cr-tl-legend" aria-label="Legend">
+        <span><i className="cr-tl-key st-done" /> Completed</span>
+        <span><i className="cr-tl-key st-failed" /> Failed</span>
+        <span><i className="cr-tl-key st-running" /> Running</span>
+        <span><i className="cr-tl-key st-on-hold" /> On hold</span>
+        <span><i className="cr-tl-key st-waiting" /> Other</span>
+        <span><i className="cr-tl-key hot" /> Critical chain</span>
       </div>
     </div>
   );

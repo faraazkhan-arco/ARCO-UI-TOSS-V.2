@@ -6,17 +6,24 @@ import {
   ControlButton,
   MiniMap,
   Position,
+  useNodesInitialized,
   useNodesState,
   useReactFlow,
 } from '@xyflow/react';
 import { Lock, Maximize2, Unlock } from 'lucide-react';
 import { FolderNode, JobNode, StreamEdge } from './StreamNodes';
+import { normalizeJobState } from '../cockpitUtils';
 
 import '@xyflow/react/dist/style.css';
 import './jobStream.css';
 
 const nodeTypes = { jobNode: JobNode, folderNode: FolderNode };
 const edgeTypes = { stream: StreamEdge };
+
+const miniMapNodeColor = (n) => {
+  if (n.type === 'folderNode') return '#94a3b8';
+  return normalizeJobState(n.data?.job).miniMapColor;
+};
 
 function Canvas({
   graph,
@@ -32,7 +39,9 @@ function Canvas({
   onFullscreen = null,
 }) {
   const { setCenter, getZoom, fitView } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
   const [locked, setLocked] = useState(false);
+  const pendingFitKeyRef = useRef('');
 
   const structureKey = useMemo(() => `${direction}|${graph.nodes.map((n) => n.id).join(',')}`, [graph, direction]);
 
@@ -59,16 +68,52 @@ function Canvas({
     lastKey.current = structureKey;
     setNodes((prev) => {
       if (!same) return initialNodes;
-      const old = new Map(prev.map((n) => [n.id, n.position]));
-      return initialNodes.map((n) => ({ ...n, position: old.get(n.id) || n.position }));
+      // keep the dragged position AND the measured size: a node handed back without its size stays hidden until it is measured
+      // again, and an unchanged node is never re-measured, so after a status update the graph could stay blank
+      const old = new Map(prev.map((n) => [n.id, n]));
+      return initialNodes.map((n) => {
+        const o = old.get(n.id);
+        if (!o) return n;
+        const kept = { ...n, position: o.position };
+        if (o.measured) kept.measured = o.measured;
+        if (o.width != null) kept.width = o.width;
+        if (o.height != null) kept.height = o.height;
+        return kept;
+      });
     });
   }, [initialNodes, structureKey, setNodes]);
 
-  // a different workflow, folder or direction: bring the whole thing into view
+  // a different workflow, folder or direction: bring the whole thing into view once nodes are measured
   useEffect(() => {
-    const t = setTimeout(() => fitView({ padding: 0.15, duration: 250 }), 60);
-    return () => clearTimeout(t);
-  }, [structureKey, fitView]);
+    pendingFitKeyRef.current = structureKey;
+  }, [structureKey]);
+
+  // fitView resolves false when no node has a size yet (new nodes are not measured): keep the request and retry, instead of
+  // dropping it and leaving the view on an empty spot after the run changed the graph
+  useEffect(() => {
+    if (!nodesInitialized || pendingFitKeyRef.current !== structureKey) return undefined;
+    let cancelled = false;
+    let timer = 0;
+    let tries = 0;
+    const attempt = () => {
+      if (cancelled || pendingFitKeyRef.current !== structureKey) return;
+      Promise.resolve(fitView({ padding: 0.1, maxZoom: 1.05, duration: 200 })).then((ok) => {
+        if (cancelled) return;
+        if (ok !== false || tries >= 15) {
+          pendingFitKeyRef.current = '';
+        } else {
+          tries += 1;
+          timer = setTimeout(attempt, 120);
+        }
+      });
+    };
+    const raf = requestAnimationFrame(attempt);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }, [nodesInitialized, structureKey, nodes, fitView]);
 
   // "Reset layout": back to the computed positions
   const firstReset = useRef(resetKey);
@@ -76,7 +121,7 @@ function Canvas({
     if (firstReset.current === resetKey) return;
     firstReset.current = resetKey;
     setNodes(initialNodes);
-    const t = setTimeout(() => fitView({ padding: 0.15, duration: 250 }), 60);
+    const t = setTimeout(() => fitView({ padding: 0.1, maxZoom: 1.05, duration: 200 }), 60);
     return () => clearTimeout(t);
   }, [resetKey, initialNodes, setNodes, fitView]);
 
@@ -101,17 +146,25 @@ function Canvas({
     [nodes, selectedId, dimmed, onPlayJob, playBusyId, playBlockedReason],
   );
 
-  // Flow tab (jobs carry a run status): only the links of a job that is running right now move, so the eye follows the run
+  // Flow tab (jobs carry a run status): only edges from running/finished jobs show live status colors; unrun/preview edges stay grey
   const edges = useMemo(() => {
     const status = new Map(graph.nodes.map((n) => [n.id, String(n.job?.status || '').toLowerCase()]));
     const hasStatus = graph.nodes.some((n) => n.job?.status);
     const isRunning = (id) => ['running', 'active'].includes(status.get(id));
+    const isExecuted = (id) =>
+      ['running', 'active', 'done', 'success', 'succeeded', 'ok', 'finished', 'failed', 'error', 'notok', 'killed'].includes(
+        status.get(id),
+      );
     return graph.edges.map((e) => ({
       id: e.id,
       source: e.source,
       target: e.target,
       type: 'stream',
-      data: { ...e, idle: hasStatus && !isRunning(e.source) && !isRunning(e.target) },
+      data: {
+        ...e,
+        idle: hasStatus && !isRunning(e.source) && !isRunning(e.target),
+        muted: !hasStatus || !isExecuted(e.source),
+      },
       selectable: false,
       focusable: false,
       deletable: false,
@@ -147,9 +200,12 @@ function Canvas({
       edgesReconnectable={false}
       connectOnClick={false}
       deleteKeyCode={null}
-      onlyRenderVisibleElements={graph.nodes.length > 150}
+      onlyRenderVisibleElements={false}
       fitView
-      fitViewOptions={{ padding: 0.15 }}
+      fitViewOptions={{ padding: 0.1, maxZoom: 1.05 }}
+      onInit={() => {
+        requestAnimationFrame(() => fitView({ padding: 0.1, maxZoom: 1.05 }));
+      }}
       minZoom={0.05}
       maxZoom={2.5}
       proOptions={{ hideAttribution: true }}
@@ -178,7 +234,7 @@ function Canvas({
         className="jsv-minimap"
         pannable
         zoomable
-        nodeColor={(n) => (n.type === 'folderNode' ? 'var(--c-info)' : 'var(--c-primary)')}
+        nodeColor={miniMapNodeColor}
         maskColor="var(--bg-overlay)"
       />
     </ReactFlow>

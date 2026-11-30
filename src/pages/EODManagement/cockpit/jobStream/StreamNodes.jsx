@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { BaseEdge, EdgeLabelRenderer, Handle, Position, getBezierPath } from '@xyflow/react';
 import { AlertTriangle, Clock, FolderTree, Layers, Loader2, Play, Repeat, Terminal } from 'lucide-react';
+import { normalizeJobState } from '../cockpitUtils';
 
 const priorityBadge = (p) =>
   p === '1' || p === 'AA' ? (
@@ -11,12 +12,7 @@ const priorityBadge = (p) =>
 
 /** A run status as a tone: only shown when the job carries one (the Flow tab). */
 export function statusTone(status) {
-  const s = String(status || '').toLowerCase();
-  if (['done', 'success', 'ok', 'finished'].includes(s)) return 'success';
-  if (['running', 'active'].includes(s)) return 'info';
-  if (['failed', 'error', 'notok'].includes(s)) return 'danger';
-  if (['on hold', 'hold'].includes(s)) return 'warning';
-  return 'neutral';
+  return normalizeJobState(status).tone;
 }
 
 const seconds = (n) => {
@@ -29,7 +25,9 @@ const seconds = (n) => {
 /** A command / dummy job. */
 export const JobNode = memo(function JobNode({ data, selected, targetPosition, sourcePosition }) {
   const { job, dim, onPlay, playBusy, playTitle } = data;
-  const tone = job.status ? statusTone(job.status) : null;
+  const normalized = job.status ? normalizeJobState(job) : null;
+  const tone = normalized ? normalized.tone : null;
+  const statusText = normalized ? normalized.label : job.status;
   const duration = seconds(job.durationSeconds);
   return (
     <div
@@ -52,27 +50,31 @@ export const JobNode = memo(function JobNode({ data, selected, targetPosition, s
           <span>{job.tasktype}</span>
         </div>
         <div className="jsv-card-badges">
-          {job.status ? <span className={`jsv-status jsv-status-${tone}`}>{job.status}</span> : null}
+          {job.status ? (
+            <span className={`jsv-status jsv-status-${tone}`} title={statusText}>
+              {statusText}
+            </span>
+          ) : null}
           {job.cyclic && (
             <span className="jsv-badge jsv-badge-info" title="Cyclic job">
               <Repeat size={10} />
               Cyclic
             </span>
           )}
-          {!job.status && priorityBadge(job.priority)}
+          {!job.status && job.priority ? priorityBadge(job.priority) : null}
         </div>
       </div>
 
       <div className="jsv-card-body">
-        <div className="jsv-card-name" title={job.name}>
+        <div className="jsv-card-name">
           {job.name}
         </div>
-        <div className="jsv-card-path" title={job.folder}>
+        <div className="jsv-card-path">
           <span aria-hidden="true">📁</span>
           <span>{job.folder || '—'}</span>
         </div>
         {job.cmd ? (
-          <div className="jsv-cmd" title={job.cmd}>
+          <div className="jsv-cmd">
             $ {job.cmd}
           </div>
         ) : null}
@@ -159,10 +161,10 @@ export function StreamEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosit
   const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
 
   if (data?.kind === 'contains') {
-    return <BaseEdge id={id} path={path} className="jsv-edge-contains" markerEnd={markerEnd} />;
+    return <BaseEdge id={id} path={path} className={`jsv-edge-contains${data?.muted ? ' is-muted' : ''}`} markerEnd={markerEnd} />;
   }
 
-  const tone = data?.isNotOk ? 'danger' : data?.isOk ? 'success' : 'neutral';
+  const tone = data?.muted ? 'neutral' : data?.isNotOk ? 'danger' : data?.isOk ? 'success' : 'neutral';
   const name = data?.conditionName || '';
   return (
     <>

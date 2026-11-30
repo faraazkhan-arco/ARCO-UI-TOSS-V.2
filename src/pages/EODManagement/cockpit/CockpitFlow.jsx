@@ -1,6 +1,17 @@
 import { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Maximize2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Clock,
+  FolderTree,
+  GitBranch,
+  Layers,
+  Link2,
+  Maximize2,
+  X,
+} from 'lucide-react';
+import Select from '@components/forms/Select/Select';
 import { CockpitIcon } from './IconSprite';
 import { StreamFlow } from './jobStream/StreamFlow';
 import { buildJobStream } from './jobStream/controlmStream';
@@ -11,6 +22,19 @@ import {
   mergeFolderGraphs,
 } from '../scheduler/schedulerModel';
 import './CockpitFlowGraph.css';
+
+import { jobBucket } from './cockpitUtils';
+// Icon and colour group of each summary card, by its label; unknown labels fall back to Layers
+const STAT_ICONS = {
+  Workflows: { Icon: FolderTree, kind: 'workflows' },
+  Jobs: { Icon: Layers, kind: 'jobs' },
+  Dependencies: { Icon: GitBranch, kind: 'dependencies' },
+  'Timed jobs': { Icon: Clock, kind: 'timed' },
+  'External conditions': { Icon: Link2, kind: 'external' },
+  Warnings: { Icon: AlertTriangle, kind: 'warn' },
+  Errors: { Icon: AlertCircle, kind: 'bad' },
+};
+const STAT_ICON_FALLBACK = { Icon: Layers, kind: 'jobs' };
 
 function Problems({ title, tone, messages, open }) {
   const groups = useMemo(() => groupMessages(messages), [messages]);
@@ -49,11 +73,6 @@ const jobKey = (name) =>
     .trim()
     .toUpperCase();
 
-const statusIs = (job, ...names) => {
-  const normNames = names.map((n) => n.toUpperCase());
-  const s = String(job.status || '').toUpperCase();
-  return normNames.includes(s);
-};
 
 /**
  * The Flow tab of the Control Run Cockpit. The graph is the SAME component as the Workflow tab (DependencyGraph), coloured by the status
@@ -264,16 +283,13 @@ export function CockpitFlow({
           .includes(q);
       const matchesStatus =
         !statusFilter ||
-        (statusFilter === 'Skipped'
-          ? statusIs(j, 'Skipped', 'SKIPPED', 'Skip', 'off')
-          : statusFilter === 'Done'
-          ? statusIs(j, 'Done', 'DONE', 'Success', 'SUCCESS', 'OK')
-          : statusFilter === 'On hold'
-          ? statusIs(j, 'On hold', 'ON HOLD', 'Hold', 'HOLD')
-          : statusFilter === 'Running'
-          ? statusIs(j, 'Running', 'RUNNING', 'Active', 'ACTIVE')
-          : statusFilter === 'Failed'
-          ? statusIs(j, 'Failed', 'FAILED', 'Error', 'ERROR', 'NOTOK')
+        ({ Skipped: 'skipped', Done: 'done', 'On hold': 'hold', Running: 'running', Failed: 'failed', Waiting: 'waiting' }[
+          statusFilter
+        ]
+          ? jobBucket(j) ===
+            { Skipped: 'skipped', Done: 'done', 'On hold': 'hold', Running: 'running', Failed: 'failed', Waiting: 'waiting' }[
+              statusFilter
+            ]
           : j.status === statusFilter);
       if (!(matchesSearch && matchesStatus)) out.add(j.name);
     }
@@ -296,19 +312,19 @@ export function CockpitFlow({
     if (!jobs.length) return null;
     return (
       (effectiveSelectedJob ? jobs.find((j) => j.name === effectiveSelectedJob) : null) ||
-      jobs.find((j) => statusIs(j, 'Running', 'RUNNING')) ||
-      jobs.find((j) => statusIs(j, 'Failed', 'FAILED')) ||
-      jobs.find((j) => statusIs(j, 'On hold', 'ON HOLD')) ||
-      jobs.find((j) => statusIs(j, 'Done', 'DONE', 'Success', 'SUCCESS', 'OK', 'FINISHED')) ||
+      jobs.find((j) => jobBucket(j) === 'running') ||
+      jobs.find((j) => jobBucket(j) === 'failed') ||
+      jobs.find((j) => jobBucket(j) === 'hold') ||
+      jobs.find((j) => jobBucket(j) === 'done') ||
       jobs[0]
     );
   }, [jobs, effectiveSelectedJob]);
 
-  const doneCount = jobs.filter((j) => statusIs(j, 'Done', 'DONE', 'Success', 'SUCCESS', 'OK', 'FINISHED')).length;
-  const holdCount = jobs.filter((j) => statusIs(j, 'On hold', 'ON HOLD')).length;
-  const skippedCount = jobs.filter((j) => statusIs(j, 'Skipped', 'SKIPPED', 'Skip', 'off')).length;
-  const runningCount = jobs.filter((j) => statusIs(j, 'Running', 'RUNNING')).length;
-  const failedCount = jobs.filter((j) => statusIs(j, 'Failed', 'FAILED')).length;
+  const doneCount = jobs.filter((j) => jobBucket(j) === 'done').length;
+  const holdCount = jobs.filter((j) => jobBucket(j) === 'hold').length;
+  const skippedCount = jobs.filter((j) => jobBucket(j) === 'skipped').length;
+  const runningCount = jobs.filter((j) => jobBucket(j) === 'running').length;
+  const failedCount = jobs.filter((j) => jobBucket(j) === 'failed').length;
 
   if (!jobs.length && !allJobs.length) {
     return (
@@ -370,16 +386,25 @@ export function CockpitFlow({
       {stats && stats.length > 0 && (
         <div className="cr-flow-stats-header">
           <div className="eodw-stats">
-            {stats.map(([label, value, tone]) => (
-              <div
-                key={label}
-                className="eodw-stat"
-                data-tone={tone && value > 0 ? tone : undefined}
-              >
-                <span className="eodw-stat-value">{value ?? 0}</span>
-                <span className="eodw-stat-label">{label}</span>
-              </div>
-            ))}
+            {stats.map(([label, value, tone]) => {
+              const { Icon, kind } = STAT_ICONS[label] || STAT_ICON_FALLBACK;
+              return (
+                <div
+                  key={label}
+                  className="eodw-stat"
+                  data-kind={kind}
+                  data-tone={tone && value > 0 ? tone : undefined}
+                >
+                  <span className="eodw-stat-icon">
+                    <Icon size={18} aria-hidden="true" />
+                  </span>
+                  <span className="eodw-stat-text">
+                    <span className="eodw-stat-value">{value ?? 0}</span>
+                    <span className="eodw-stat-label">{label}</span>
+                  </span>
+                </div>
+              );
+            })}
           </div>
           {errors && errors.length > 0 && (
             <Problems title="Problems to fix" tone="bad" messages={errors} open />
@@ -402,23 +427,25 @@ export function CockpitFlow({
 
         {scope?.type !== 'workflow' && scope?.type !== 'job' && folderOptions.length > 0 && (
           <div className="cr-flow-folder-select-wrap">
-            <label className="cr-field-inline">
-              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cr-text-muted)' }}>
+            <div className="cr-field-inline" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary, var(--cr-text-muted))', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 Workflow:
               </span>
-              <select
-                className="cr-select sm"
+              <Select
                 value={selectedFolder || 'ALL'}
-                onChange={(e) => handleFolderChange(e.target.value)}
-              >
-                <option value="ALL">All Workflows ({allJobs.length})</option>
-                {folderOptions.map((fName) => (
-                  <option key={fName} value={fName}>
-                    {fName} ({allJobs.filter((j) => (j.folder || j.group) === fName).length})
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={(val) => handleFolderChange(val)}
+                width="240px"
+                className="cr-run-switch-select"
+                placeholder="Select workflow…"
+                options={[
+                  { value: 'ALL', label: `All Workflows (${allJobs.length})` },
+                  ...folderOptions.map((fName) => ({
+                    value: fName,
+                    label: `${fName} (${allJobs.filter((j) => (j.folder || j.group) === fName).length})`,
+                  })),
+                ]}
+              />
+            </div>
           </div>
         )}
 
@@ -441,7 +468,6 @@ export function CockpitFlow({
             className="cr-flow-btn"
             aria-pressed={direction === 'LR'}
             onClick={() => setDirection('LR')}
-            title="Lay the jobs out left to right"
           >
             Horizontal
           </button>
@@ -450,7 +476,6 @@ export function CockpitFlow({
             className="cr-flow-btn"
             aria-pressed={direction === 'TB'}
             onClick={() => setDirection('TB')}
-            title="Lay the jobs out top to bottom"
           >
             Vertical
           </button>
@@ -458,7 +483,6 @@ export function CockpitFlow({
             type="button"
             className="cr-flow-btn"
             onClick={() => setFullscreen(true)}
-            title="Open the flow in a large window"
           >
             <Maximize2 size={12} aria-hidden="true" /> Full screen
           </button>
@@ -509,7 +533,6 @@ export function CockpitFlow({
                     className="cr-flow-btn"
                     aria-pressed={direction === 'LR'}
                     onClick={() => setDirection('LR')}
-                    title="Lay the jobs out left to right"
                   >
                     Horizontal
                   </button>
@@ -518,7 +541,6 @@ export function CockpitFlow({
                     className="cr-flow-btn"
                     aria-pressed={direction === 'TB'}
                     onClick={() => setDirection('TB')}
-                    title="Lay the jobs out top to bottom"
                   >
                     Vertical
                   </button>

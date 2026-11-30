@@ -336,7 +336,7 @@ export function LogViewerModal({ isOpen, onClose, env }) {
             {/* Close */}
             <button
               onClick={onClose}
-              title="Close"
+              aria-label="Close"
               style={{ ...iconBtn, border: 'none', backgroundColor: 'transparent', color: '#888' }}
             >
               <X size={16} />

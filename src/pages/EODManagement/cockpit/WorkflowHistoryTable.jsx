@@ -1,13 +1,31 @@
-import { useEffect, useState, useCallback } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
+import { RefreshCw, Search, X } from 'lucide-react';
 import { eodSchedulerService as svc } from '@services/eodSchedulerService';
 import { formatFullDateTime } from '../scheduler/schedulerModel';
+import { RunDetailModal } from './RunDetailModal';
 import { useScrollRange, ScrollRangeFooter } from './ScrollRange';
+import { HistorySkeleton } from './HistorySkeleton';
+import { Button } from '@components/ui/Button/Button';
 
-export function WorkflowHistoryTable({ env, folderName, onSelectRun }) {
+const COLUMNS = ['RUN ID', 'WORKFLOW NAME', 'STATUS', 'STARTED', 'ENDED', 'DURATION', 'STARTED BY', 'ACTION'];
+
+export function WorkflowHistoryTable({ env, folderName }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
-  const range = useScrollRange(history.length, folderName);
+  const [viewingRunId, setViewingRunId] = useState(null);
+  const [query, setQuery] = useState('');
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase().replace(/^#/, '');
+    if (!q) return history;
+    return history.filter((h) =>
+      [h.status, h.name || folderName, h.run_id].some((v) =>
+        String(v ?? '')
+          .toLowerCase()
+          .includes(q),
+      ),
+    );
+  }, [history, query, folderName]);
+  const range = useScrollRange(filtered.length, `${folderName}|${query}`);
 
   const fetchHistory = useCallback(async () => {
     if (!env || !folderName) return;
@@ -30,30 +48,55 @@ export function WorkflowHistoryTable({ env, folderName, onSelectRun }) {
     <div className="cr-history-container">
       <div className="cr-history-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h2>Workflow History: <span className="cr-highlight-text">{folderName}</span></h2>
           <span className="cr-history-sub">
-            Historical executions of folder <strong>{folderName}</strong> across all batch runs in <strong>{env}</strong>.
+            Workflow history of <strong>{folderName}</strong>
           </span>
         </div>
-        <button
-          type="button"
-          className="cr-btn sm outline"
+        <div className="cr-history-header-actions">
+        <div className="cr-jobs-search-wrap eodsch-search-control">
+          <Search size={14} className="cr-search-icon" />
+          <input
+            type="text"
+            placeholder="Search status, workflow name or run id..."
+            aria-label="Search history"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="cr-jobs-search-input"
+          />
+          {query ? (
+            <button
+              type="button"
+              className="cr-jobs-search-clear"
+              aria-label="Clear history search"
+              onClick={() => setQuery('')}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          leadingIcon={RefreshCw}
+          className="cr-refresh-btn"
+          title="Refresh"
+          aria-label="Refresh history"
+          disabled={loading}
           onClick={fetchHistory}
-        >
-          <RefreshCw size={13} />
-          <span>Refresh</span>
-        </button>
+        />
+        </div>
       </div>
 
       <div className="cr-history-table-card">
         {loading ? (
-          <div className="cr-history-empty" style={{ padding: '48px 16px', textAlign: 'center' }}>
-            <span className="cr-spinner" style={{ width: '28px', height: '28px', marginBottom: '12px' }} />
-            <p>Loading workflow history for {folderName}...</p>
-          </div>
+          <HistorySkeleton columns={COLUMNS} />
         ) : history.length === 0 ? (
           <div className="cr-history-empty" style={{ padding: '32px 16px', textAlign: 'center' }}>
             <p>No historical runs found for workflow {folderName}.</p>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="cr-history-empty" style={{ padding: '32px 16px', textAlign: 'center' }}>
+            <p>No runs match {`"${query}"`}.</p>
           </div>
         ) : (
           <div className="cr-history-scroll" ref={range.ref}>
@@ -71,7 +114,7 @@ export function WorkflowHistoryTable({ env, folderName, onSelectRun }) {
               </tr>
             </thead>
             <tbody>
-              {history.map((h, idx) => {
+              {filtered.map((h, idx) => {
                 const status = h.status || 'Unknown';
                 return (
                   <tr key={idx}>
@@ -96,10 +139,10 @@ export function WorkflowHistoryTable({ env, folderName, onSelectRun }) {
                       <button
                         type="button"
                         className="cr-btn sm outline"
-                        onClick={() => onSelectRun && onSelectRun(h.run_id)}
-                        title="Inspect this specific run in Cockpit"
+                        onClick={() => setViewingRunId(h.run_id)}
+                        title="View complete run info, jobs table, and execution logs"
                       >
-                        Inspect
+                        View
                       </button>
                     </td>
                   </tr>
@@ -111,6 +154,14 @@ export function WorkflowHistoryTable({ env, folderName, onSelectRun }) {
         )}
         {!loading ? <ScrollRangeFooter range={range} label="runs" /> : null}
       </div>
+
+      {/* ── Complete Run Detail & Logs Popup Modal ── */}
+      <RunDetailModal
+        isOpen={Boolean(viewingRunId)}
+        runId={viewingRunId}
+        env={env}
+        onClose={() => setViewingRunId(null)}
+      />
     </div>
   );
 }

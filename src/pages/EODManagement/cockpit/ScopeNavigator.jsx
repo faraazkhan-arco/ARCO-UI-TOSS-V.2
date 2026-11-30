@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Layers, Cpu, Server, User } from 'lucide-react';
+import Select from '@components/forms/Select/Select';
 
 export function ScopeNavigator({
   scope,
@@ -65,19 +66,14 @@ export function ScopeNavigator({
         {scope.type === 'workflow' && (
           <div className="cr-scope-selector-box">
             <span className="cr-scope-context-label">Selected Workflow:</span>
-            <select
+            <Select
               value={scope.folder || ''}
-              onChange={(e) =>
-                onChangeScope({ ...scope, folder: e.target.value, job: null })
-              }
-              className="cr-scope-select"
-            >
-              {folderNames.map((fn) => (
-                <option key={fn} value={fn}>
-                  {fn}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => onChangeScope({ ...scope, folder: val, job: null })}
+              width="240px"
+              className="cr-run-switch-select"
+              placeholder="Select workflow…"
+              options={folderNames.map((fn) => ({ value: fn, label: fn }))}
+            />
           </div>
         )}
 

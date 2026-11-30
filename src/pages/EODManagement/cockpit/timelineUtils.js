@@ -1,5 +1,6 @@
 import { parseIsoDate } from '../scheduler/schedulerModel.js';
 
+import { jobBucket } from './cockpitUtils.js';
 /**
  * Timeline utilities for Gantt chart, critical chain calculation, and time ticks.
  */
@@ -16,7 +17,7 @@ export function runBars(runJobs, now = Date.now()) {
     const start = ms(j.started_at);
     if (start == null) continue;
     const ended = ms(j.ended_at);
-    const running = ended == null && (j.status === 'Running' || j.status === 'Queued');
+    const running = ended == null && jobBucket(j.status) === 'running';
     bars.push({
       name: j.name,
       level: j.level || 1,
