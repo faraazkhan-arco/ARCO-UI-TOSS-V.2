@@ -8270,6 +8270,16 @@
   border-color: var(--border-secondary, var(--cr-border-strong));
   background-color: var(--bg-hover, var(--cr-surface-subtle));
 }
+.cr-wizard-mode.is-disabled,
+.cr-wizard-mode.is-disabled:hover {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: var(--bg-secondary, var(--cr-surface-subtle));
+  border-color: var(--border-primary, var(--cr-border));
+}
+.cr-wizard-mode.is-disabled input {
+  cursor: not-allowed;
+}
 .cr-wizard-mode > span {
   display: flex;
   flex-direction: column;
