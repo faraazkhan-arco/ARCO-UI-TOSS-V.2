@@ -544,10 +544,16 @@
 }
 
 .eodp-main {
+  align-self: stretch;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.eodp-empty-state {
+  flex: 1;
+  min-height: 240px;
 }
 
 .eodp-main .eod-schedule-card {
