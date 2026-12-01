@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { eodSchedulerService as svc } from '@services/eodSchedulerService';
+import { AlertTriangle, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { Button } from '@components/ui/Button/Button';
+import { Toggle } from '@components/ui/Toggle/Toggle';
+import { useAuth } from '@hooks/useAuth';
+import { useToast } from '@hooks/useToast';
+import { eodSchedulerService as svc, errorText } from '@services/eodSchedulerService';
 import { useResource } from '../useResource';
-import { SettingsPanel } from './SettingsPanel';
 import { TargetsPanel } from './TargetsPanel';
 
 /** One tile of the readiness strip: what is needed, whether it is in place, and (when it is not) a button to the place that fixes it. */
@@ -30,31 +33,42 @@ function Check({ ok, label, detail, target, onGo }) {
 }
 
 /**
- * The environment execution setup in one place: a readiness summary on top, then the target servers (with the NODEID mapping)
- * and the execution settings. The two panels are the same ones that used to be separate tabs; nothing in them changed.
- * focus = 'settings' scrolls to the settings (links to the old Settings tab land there).
+ * The environment execution setup in one place: a readiness summary on top, then the target servers and the NODEID mapping,
+ * and under them "Run commands over SSH", which is switched on by itself when the first target server is added.
  */
-export function EnvironmentPanel({ env, onReturnToSchedule, focus = null }) {
+export function EnvironmentPanel({ env, onReturnToSchedule, onReturnToCockpit }) {
+  const { hasPermission } = useAuth();
+  const toast = useToast();
   const settings = useResource(() => svc.getSettings(env), [env]);
   const targets = useResource(() => svc.listTargets(env), [env]);
   const ready = useResource(() => svc.getReadiness(env), [env]);
-  const [view, setView] = useState(focus === 'settings' ? 'settings' : 'servers');
-  const timer = useRef(0);
-  const go = (where) => setView(where === 'settings' ? 'settings' : 'servers');
+  const workflow = useResource(() => svc.getCockpitDefinition(env), [env]);
+  const timer = useRef([]);
 
-  useEffect(() => {
-    if (focus) setView(focus === 'settings' ? 'settings' : 'servers');
-  }, [focus]);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => () => timer.current.forEach(clearTimeout), []);
+  const go = () => {}; // the tiles point at the servers below, which are always on this page
 
-  // the panels below save by themselves: after a click inside them the summary reads the new state
+  // the panels below save by themselves: after a click inside them the summary and the SSH switch read the new state
+  // (twice: adding a server is several calls, the first read can come before the last one is done)
   const refreshSoon = () => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      settings.reload(true);
-      targets.reload(true);
-      ready.reload(true);
-    }, 1200);
+    timer.current.forEach(clearTimeout);
+    timer.current = [1200, 3500].map((ms) =>
+      setTimeout(() => {
+        settings.reload(true);
+        targets.reload(true);
+        ready.reload(true);
+        workflow.reload(true);
+      }, ms),
+    );
+  };
+
+  const setSsh = async (on) => {
+    try {
+      await svc.updateSettings(env, { ssh_execution_enabled: on });
+      await Promise.all([settings.reload(true), ready.reload(true)]);
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   const list = targets.data?.targets ?? [];
@@ -74,7 +88,7 @@ export function EnvironmentPanel({ env, onReturnToSchedule, focus = null }) {
       ok: Boolean(settings.data?.ssh_execution_enabled),
       label: 'SSH execution',
       detail: settings.data?.ssh_execution_enabled ? 'On' : 'Off: jobs cannot be dispatched',
-      target: 'settings',
+      target: null,
     },
     {
       key: 'server',
@@ -108,21 +122,33 @@ export function EnvironmentPanel({ env, onReturnToSchedule, focus = null }) {
   ];
   const todo = checks.filter((c) => !c.ok).length;
   const allReady = loaded && todo === 0;
+  const isWorkflowApproved = Boolean(workflow.data?.loaded && workflow.data?.approved);
 
-  const sshOff = settings.data ? !settings.data.ssh_execution_enabled : false;
-  const serverAlerts = (enabled.length === 0 ? 1 : 0) + (notReady ? 1 : 0) + (unmapped ? 1 : 0);
 
   return (
     <div className="eodsch-stack eodenv" onClickCapture={refreshSoon}>
       {loaded ? (
         <div className={`eodenv-summary ${allReady ? 'is-ready' : ''}`} role="region" aria-label="Readiness">
-          <div className="eodenv-summary-head">
+          <div className="eodenv-summary-head" style={{ alignItems: 'center' }}>
             <strong>{allReady ? 'Ready to run' : 'Set up this environment'}</strong>
             <span className="eodenv-note">
               {allReady
-                ? 'Approve the workflow in the Control Run Cockpit.'
+                ? isWorkflowApproved
+                  ? 'Workflow is approved and ready to run in the Control Run Cockpit.'
+                  : 'Approve the workflow in the Control Run Cockpit.'
                 : 'Fix the items below, then approve the workflow in the Control Run Cockpit. A change to a setting or a server means the approval must be given again.'}
             </span>
+            {onReturnToCockpit ? (
+              <Button
+                variant="outline"
+                size="sm"
+                leadingIcon={ArrowLeft}
+                onClick={onReturnToCockpit}
+                style={{ marginLeft: 'auto' }}
+              >
+                Back to Cockpit
+              </Button>
+            ) : null}
           </div>
           <ul className="eodenv-checks">
             {checks.map((c) => (
@@ -132,36 +158,31 @@ export function EnvironmentPanel({ env, onReturnToSchedule, focus = null }) {
         </div>
       ) : null}
 
-      <div className="eodenv-switch" role="tablist" aria-label="Environment sections">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'servers'}
-          className={`eodenv-switch-btn ${view === 'servers' ? 'is-active' : ''}`}
-          onClick={() => setView('servers')}
-        >
-          Servers &amp; NODEID mapping
-          {loaded && serverAlerts ? <span className="eodenv-dot is-todo">{serverAlerts}</span> : null}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'settings'}
-          className={`eodenv-switch-btn ${view === 'settings' ? 'is-active' : ''}`}
-          onClick={() => setView('settings')}
-        >
-          Execution settings
-          {loaded && sshOff ? <span className="eodenv-dot is-todo">1</span> : null}
-        </button>
-      </div>
+      <section aria-label="Target servers" className="eodenv-section">
+        <TargetsPanel
+          env={env}
+          onReturnToSchedule={onReturnToSchedule}
+          onReturnToCockpit={onReturnToCockpit}
+          onSettingsChanged={() => Promise.all([settings.reload(true), ready.reload(true)])}
+        />
+      </section>
 
-      {/* both stay mounted, so an unsaved edit in one is not lost when the other is shown */}
-      <section hidden={view !== 'servers'} aria-label="Target servers" className="eodenv-section">
-        <TargetsPanel env={env} onReturnToSchedule={onReturnToSchedule} />
-      </section>
-      <section hidden={view !== 'settings'} aria-label="Execution settings" className="eodenv-section">
-        <SettingsPanel env={env} />
-      </section>
+      <div className="eodsch-card eodenv-ssh-card">
+        <div className="eodsch-field-inline eodenv-ssh">
+          <span>Run commands over SSH</span>
+          <Toggle
+            checked={Boolean(settings.data?.ssh_execution_enabled)}
+            disabled={!settings.data || list.length === 0 || !hasPermission('EOD_SCHEDULER_SETTINGS')}
+            onChange={setSsh}
+            ariaLabel="Run commands over SSH"
+          />
+        </div>
+        <small className="eodsch-muted">
+          {list.length === 0
+            ? 'Switches on by itself as soon as a target server is added.'
+            : 'On by default once a target server is added. Jobs are dispatched to the servers over SSH.'}
+        </small>
+      </div>
     </div>
   );
 }

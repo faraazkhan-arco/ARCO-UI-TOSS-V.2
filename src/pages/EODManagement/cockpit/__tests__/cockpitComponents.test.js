@@ -179,13 +179,22 @@ test('the import report is built from the server review: errors block, warnings 
   assert.equal(clean.counts.supported, 4);
 });
 
-test('ImportReportModal renders per-folder counts, findings, and disables Approve when the server reports errors', { skip: skipXml }, async () => {
+test('ImportReportModal renders the compatibility breakdown and findings, and disables Approve when the server reports errors', { skip: skipXml }, async () => {
   const { ImportReportModal } = await loadComponent('jobStream/ImportReportModal.jsx');
   const props = { canApprove: true, isApproved: false, disablePortal: true, onApprove: () => {}, onClose: () => {} };
 
   const blockedHtml = renderToStaticMarkup(
-    React.createElement(ImportReportModal, { ...props, filename: 'eod.xml', report: importReportFromView(serverView) }),
+    React.createElement(ImportReportModal, {
+      ...props,
+      filename: 'eod.xml',
+      report: importReportFromView(serverView),
+      extraSection: React.createElement('section', { className: 'jsv-server-section' }, 'SERVERS-CARD'),
+    }),
   );
+  // order: the unsupported findings, the target servers card under them, then the warnings as their own card
+  const at = (re) => blockedHtml.search(re);
+  assert.ok(at(/jsv-finding-card is-unsupported/) < at(/SERVERS-CARD/));
+  assert.ok(at(/SERVERS-CARD/) < at(/jsv-finding-card is-partial/));
   assert.match(blockedHtml, /Import Report/);
   assert.match(blockedHtml, /RUN_AS_UNSUPPORTED/);
   assert.match(blockedHtml, /RUN_AS_JOB/);
@@ -198,7 +207,8 @@ test('ImportReportModal renders per-folder counts, findings, and disables Approv
       report: importReportFromView({ meta: { filename: 'ok.xml' }, folders: serverView.folders, errors: [], warnings: [] }),
     }),
   );
-  assert.match(readyHtml, /EOD/);
+  assert.match(readyHtml, /No issues or unsupported constructs/);
+  assert.doesNotMatch(readyHtml, /Per-Folder Counts|Supported Jobs/); // the report shows what the server says, not job and folder counts
   assert.doesNotMatch(readyHtml, /<button[^>]*disabled=""[^>]*>.*Approve( and Import)?<\/button>/);
 });
 

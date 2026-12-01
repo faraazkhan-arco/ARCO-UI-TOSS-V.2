@@ -1,17 +1,17 @@
 const R = 48;
 const CIRC = 2 * Math.PI * R;
-const W = 232;
-const H = 132;
+const W = 248;
+const H = 138;
 const CX = W / 2;
 const CY = H / 2;
-const LABEL_R = 55;
-const GAP = 26;
+const LABEL_R = 59;
+const GAP = 28;
 
 /**
- * The ring of the Run Status card: the progress in the middle, one slice per outcome, and each slice named with its percentage just
+ * The ring of the Run Status card: one slice per outcome, and each slice named with its percentage and count just
  * outside the ring. slices = [{ key, name, n, share, pct }] (see runSummary).
  */
-export function RunRing({ slices, pct, label }) {
+export function RunRing({ slices }) {
   let acc = 0;
   const arcs = slices.map((s) => {
     const len = s.share * CIRC;
@@ -55,13 +55,11 @@ export function RunRing({ slices, pct, label }) {
           />
         ))}
       </svg>
-      <div className="cr-ring-center">
-        <span className="cr-ring-pct">{pct}%</span>
-        {/* <span className="cr-ring-done-lbl">{label}</span> */}
-      </div>
       {labels.map((l) => (
         <span key={l.key} className={`cr-rr-lbl is-${l.side}`} style={{ left: l.x, top: l.y }}>
-          <b className={`cr-rr-pct ${l.key}`}>{l.pct}%</b>
+          <b className={`cr-rr-pct ${l.key}`}>
+            {l.pct}% <span className="cr-rr-count">({l.n})</span>
+          </b>
           <span>{l.name}</span>
         </span>
       ))}

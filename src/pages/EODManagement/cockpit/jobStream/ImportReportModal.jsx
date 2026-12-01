@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   FileCheck2,
-  FolderTree,
   Loader2,
   ShieldAlert,
   X,
@@ -66,68 +65,6 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
 
   return (
     <div className="jsv-report-body">
-      {/* Summary counts */}
-      <div className="jsv-report-summary">
-        <div className="jsv-report-kpi">
-          <span>Folders</span>
-          <strong>{report.counts?.totalFolders ?? 0}</strong>
-        </div>
-        <div className="jsv-report-kpi is-supported">
-          <span>Supported Jobs</span>
-          <strong>{report.counts?.supported ?? 0}</strong>
-        </div>
-        <div className="jsv-report-kpi is-partial">
-          <span>Partial / Warnings</span>
-          <strong>{report.counts?.partial ?? 0}</strong>
-        </div>
-        <div className="jsv-report-kpi is-unsupported">
-          <span>Unsupported</span>
-          <strong>{report.counts?.unsupported ?? 0}</strong>
-        </div>
-      </div>
-
-      {/* Per-folder counts */}
-      <section className="jsv-report-section" aria-label="Per-folder counts">
-        <h3 className="jsv-report-heading">
-          <FolderTree size={15} aria-hidden="true" />
-          <span>Per-Folder Counts</span>
-        </h3>
-        <div className="jsv-report-table-wrap">
-          <table className="jsv-report-table">
-            <thead>
-              <tr>
-                <th>Folder</th>
-                <th>Jobs</th>
-                <th>Supported</th>
-                <th>Partial</th>
-                <th>Unsupported</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(report.folders || []).length > 0 ? (
-                report.folders.map((f) => (
-                  <tr key={f.folder}>
-                    <td>
-                      <strong>{f.folder}</strong>
-                    </td>
-                    <td>{f.jobCount}</td>
-                    <td className="is-supported">{f.supportedCount}</td>
-                    <td className="is-partial">{f.partialCount}</td>
-                    <td className="is-unsupported">{f.unsupportedCount}</td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={5} className="jsv-empty">
-                    No folders found in this import.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
       {/* Supported / Partial / Unsupported capability lists */}
       <section className="jsv-report-section" aria-label="Compatibility summary">
         <h3 className="jsv-report-heading">Compatibility Breakdown</h3>
@@ -199,20 +136,32 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
           </div>
         ) : (
           <div className="jsv-findings-list">
-            {groups.map(([heading, list]) => (
+            {groups.map(([heading, list], gi) => (
               <div className="jsv-findings-group" key={heading || 'all'}>
                 {heading ? (
                   <h4 className="jsv-findings-group-title">
                     {heading} ({list.length})
                   </h4>
                 ) : null}
-                {list.map(renderFinding)}
+                {/* the unsupported findings, then the target servers that fix most of them, then the warnings as their own cards */}
+                {list.filter((f) => f.severity === 'unsupported').map(renderFinding)}
+                {gi === 0 ? children : null}
+                {list.some((f) => f.severity !== 'unsupported') ? (
+                  <section className="jsv-report-section jsv-warnings-section" aria-label="Warnings">
+                    <h3 className="jsv-report-heading">
+                      <AlertTriangle size={15} aria-hidden="true" />
+                      <span>Warnings ({list.filter((f) => f.severity !== 'unsupported').length})</span>
+                    </h3>
+                    <div className="jsv-findings-list">{list.filter((f) => f.severity !== 'unsupported').map(renderFinding)}</div>
+                  </section>
+                ) : null}
               </div>
             ))}
           </div>
         )}
       </section>
-      {children}
+      {/* with no findings there is no list to put them in */}
+      {findings.length === 0 ? children : null}
     </div>
   );
 }
@@ -229,6 +178,7 @@ export function ImportReportModal({
   isApproved = false,
   onApprove,
   onClose,
+  onBackToPreview = null,
   disablePortal = false,
   extraSection = null,
   onFindingAction = null,
@@ -340,6 +290,16 @@ export function ImportReportModal({
             ) : null}
           </div>
           <div className="jsv-report-footer-actions">
+            {onBackToPreview ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onBackToPreview}
+                disabled={approving}
+              >
+                Back to Workflow Preview
+              </Button>
+            ) : null}
             <Button
               variant="outline"
               size="sm"
@@ -360,7 +320,7 @@ export function ImportReportModal({
               title={approveTitle}
               onClick={handleApproveClick}
             >
-              {isApproved ? 'Approved' : 'Approve and Import'}
+              {isApproved ? 'Approved' : 'Approve'}
             </Button>
           </div>
         </footer>

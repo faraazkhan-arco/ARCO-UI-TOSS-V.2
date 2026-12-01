@@ -64,7 +64,6 @@ export function AuthProvider({ children }) {
   const [isInitialising, setIsInitialising] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
-
   const toast = useToast();
 
   // Pulls fresh role/permission/subordinate data from /auth/user-info/ and

@@ -4,6 +4,7 @@ import {
   Activity,
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Database,
   FileCode,
@@ -40,14 +41,16 @@ function Stat({ icon: Icon, tone, label, value }) {
 
 /**
  * Review step shown in a dialog right after an XML file is chosen: every folder and job of the file as a flow,
- * sequential and parallel steps side by side. Nothing is uploaded until "Approve and upload" is clicked.
+ * sequential and parallel steps side by side. Nothing is uploaded until "Approve" is clicked.
  *
  * @param {File} file
  * @param {() => void} onReject                discard the file
  * @param {() => Promise<boolean>} onApprove   runs the existing upload; resolves true when it worked
  */
-export function WorkflowReviewModal({ file, onReject, onApprove }) {
-  const [state, setState] = useState({ status: 'loading', data: null, error: '' });
+export function WorkflowReviewModal({ file, initialData = null, filename = '', onReject, onApprove, onNext = null }) {
+  const [state, setState] = useState(() =>
+    initialData ? { status: 'ready', data: initialData, error: '' } : { status: 'loading', data: null, error: '' },
+  );
   const [direction, setDirection] = useState('LR');
   const [selectedId, setSelectedId] = useState(null);
   const [folder, setFolder] = useState(null); // null = the whole file
@@ -57,6 +60,11 @@ export function WorkflowReviewModal({ file, onReject, onApprove }) {
 
   // read and parse in the browser; the file is not sent anywhere yet
   useEffect(() => {
+    if (initialData) {
+      setState({ status: 'ready', data: initialData, error: '' });
+      return undefined;
+    }
+    if (!file) return undefined;
     let live = true;
     (async () => {
       try {
@@ -70,7 +78,7 @@ export function WorkflowReviewModal({ file, onReject, onApprove }) {
     return () => {
       live = false;
     };
-  }, [file]);
+  }, [file, initialData]);
 
   const folders = useMemo(() => (state.data ? listFolders(state.data) : []), [state.data]);
   const graph = useMemo(
@@ -119,6 +127,7 @@ export function WorkflowReviewModal({ file, onReject, onApprove }) {
   };
 
   const stats = graph?.stats;
+  const displayName = file?.name || filename || state.data?.tableName || 'workflow.xml';
 
   const layer = (
     <div className="jsv-backdrop" role="presentation">
@@ -139,10 +148,10 @@ export function WorkflowReviewModal({ file, onReject, onApprove }) {
               <h2 id="jsv-title" className="jsv-title">
                 Review workflow
               </h2>
-              <span className="jsv-filechip" title={file.name}>
+              <span className="jsv-filechip" title={displayName}>
                 <FileCode size={14} />
-                <span>{file.name}</span>
-                <em>{kb(file.size)}</em>
+                <span>{displayName}</span>
+                {file?.size != null ? <em>{kb(file.size)}</em> : null}
               </span>
             </div>
           </div>
@@ -166,7 +175,7 @@ export function WorkflowReviewModal({ file, onReject, onApprove }) {
           <div className="jsv-statsbar" aria-label="Workflow summary">
             <div className="jsv-stat jsv-stat-table">
               <Database size={14} aria-hidden="true" />
-              <strong>{graph.tableName || file.name}</strong>
+              <strong>{graph.tableName || displayName}</strong>
               {graph.dataCenter ? <em>{graph.dataCenter}</em> : null}
             </div>
             <span className="jsv-sep" />
@@ -264,19 +273,31 @@ export function WorkflowReviewModal({ file, onReject, onApprove }) {
           </div>
           <div className="jsv-report-footer-actions">
             <Button variant="outline" size="sm" leadingIcon={X} onClick={onReject} disabled={importing}>
-              Reject
+              {onNext ? 'Close' : 'Reject'}
             </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              leadingIcon={importing ? Loader2 : CheckCircle2}
-              isLoading={importing}
-              disabled={state.status !== 'ready'}
-              title="Upload this workflow; the server then reports what is supported"
-              onClick={approve}
-            >
-              Approve and upload
-            </Button>
+            {onNext ? (
+              <Button
+                variant="primary"
+                size="sm"
+                trailingIcon={ArrowRight}
+                disabled={state.status !== 'ready'}
+                onClick={onNext}
+              >
+                Next
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                size="sm"
+                leadingIcon={importing ? Loader2 : CheckCircle2}
+                isLoading={importing}
+                disabled={state.status !== 'ready'}
+                title="Upload this workflow; the server then reports what is supported"
+                onClick={approve}
+              >
+                Approve
+              </Button>
+            )}
           </div>
         </footer>
       </div>

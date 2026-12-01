@@ -7,7 +7,7 @@ const SEGMENTS = [
   ['skipped', 'Skipped', 'skipped'],
 ];
 
-/** How the jobs of the run are spread over the statuses: one stacked bar and a legend with the counts (same numbers as the cards above). */
+/** How the jobs of the run are spread over the statuses: one stacked bar and a status legend. */
 export function StatusDistribution({ counts }) {
   const total = SEGMENTS.reduce((sum, [key]) => sum + (counts?.[key] || 0), 0);
   if (!total) return null;
@@ -22,8 +22,7 @@ export function StatusDistribution({ counts }) {
         {SEGMENTS.filter(([key]) => counts[key] > 0).map(([key, label, tone]) => (
           <span key={key} className="cr-rs-dist-item">
             <i className={`cr-rs-dot ${tone}`} aria-hidden="true" />
-            {label} <b>{Math.round((counts[key] / total) * 100)}%</b>
-            <span className="cr-rs-dist-n">({counts[key]})</span>
+            {label}
           </span>
         ))}
       </div>

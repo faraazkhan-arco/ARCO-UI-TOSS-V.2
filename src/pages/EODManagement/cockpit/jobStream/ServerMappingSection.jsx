@@ -1,15 +1,17 @@
 import { CheckCircle2, Server } from 'lucide-react';
 import { Button } from '@components/ui/Button/Button';
-import Select from '@components/forms/Select/Select';
 
 /**
  * Target servers of a newly set-up environment, inside the import report: every NODEID of the workflow with the server it runs on.
  * `mapping` = { nodeids: [{ nodeid, mapped }], targets: [{ id, name }], mappings: [{ nodeid, target_id }],
- *               canMap, busy, onMap(nodeid, targetId), onManage() }.
+ *               onManage() }.
  */
 export function ServerMappingSection({ mapping }) {
-  const { nodeids = [], targets = [], mappings = [], canMap = false, busy = false, onMap, onManage } = mapping;
-  const targetOf = (nodeid) => String(mappings.find((m) => m.nodeid === nodeid)?.target_id ?? '');
+  const { nodeids = [], targets = [], mappings = [], onManage } = mapping;
+  const targetNameOf = (nodeid) => {
+    const id = mappings.find((m) => m.nodeid === nodeid)?.target_id;
+    return targets.find((t) => String(t.id) === String(id))?.name || 'Not mapped';
+  };
   const unmapped = nodeids.filter((n) => !n.mapped).length;
   return (
     <section className="jsv-report-section jsv-server-section" aria-label="Target servers">
@@ -49,28 +51,13 @@ export function ServerMappingSection({ mapping }) {
                   <td>
                     <strong>{n.nodeid}</strong>
                   </td>
-                  <td>
-                    <Select
-                      value={targetOf(n.nodeid)}
-                      onChange={(val) => onMap?.(n.nodeid, val)}
-                      width="260px"
-                      className="cr-run-switch-select"
-                      placeholder="Choose a target server…"
-                      disabled={!canMap || busy}
-                      options={targets.map((t) => ({ value: String(t.id), label: t.name }))}
-                    />
-                  </td>
+                  <td>{targetNameOf(n.nodeid)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {onManage && targets.length > 0 ? (
-        <button type="button" className="jsv-server-link" onClick={onManage}>
-          Manage target servers
-        </button>
-      ) : null}
     </section>
   );
 }

@@ -79,12 +79,19 @@ function Problems({ title, tone, messages, open }) {
   );
 }
 
-export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
+export function CockpitTab({
+  env,
+  onNavigateSection,
+  focusRunId,
+  openImportReport = false,
+  onImportReportOpened,
+} = {}) {
   const { hasPermission } = useAuth();
   const toast = useToast();
   const fileInputRef = useRef(null);
   const [startingRun, setStartingRun] = useState(false); // the Run button's own loading state
   const [previewFile, setPreviewFile] = useState(null); // the XML being reviewed before it is imported
+  const [revisitPreview, setRevisitPreview] = useState(false); // revisiting workflow preview from Import Report
   const [importReportState, setImportReportState] = useState(null); // post-upload import report (S2-41)
   const lastActiveRunIdRef = useRef(null);
   const lastFocusedRunIdRef = useRef(null);
@@ -949,6 +956,38 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
     setImportReportState((prev) => (prev ? buildCurrentImportReport() : prev));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
+
+  useEffect(() => {
+    if (!openImportReport || wf.loading) return;
+    if (view?.loaded && !view?.approved) {
+      setImportReportState(buildCurrentImportReport());
+    }
+    onImportReportOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openImportReport, wf.loading, view?.loaded, view?.approved]);
+
+  const revisitPreviewData = useMemo(() => {
+    if (!revisitPreview || !view?.loaded) return null;
+    const jobs = (view.folders || []).flatMap((f) =>
+      (f.jobs || []).map((j) => ({
+        id: `job__${f.folder}__${j.name}`,
+        name: j.name,
+        tasktype: j.tasktype || 'Command',
+        isFolder: false,
+        folderPath: [f.folder],
+        folder: f.folder,
+        nodeid: j.nodeid || '',
+        cyclic: Boolean(j.cyclic),
+        critical: Boolean(j.critical),
+        cmd: j.command || j.cmd || '',
+        fromTime: j.from_time || j.fromTime || '',
+        toTime: j.to_time || j.toTime || '',
+        inConditions: (j.waits_for || []).map((name) => ({ name, sign: 'ADD' })),
+        outConditions: (j.produces || []).map((name) => ({ name, sign: 'ADD', code: 'OK' })),
+      })),
+    );
+    return { tableName: view.meta?.filename || '', dataCenter: '', jobs };
+  }, [revisitPreview, view]);
 
   const validateExecutionPreflight = (selectedFolders = null) => {
     const res = checkExecutionPreflight(view, selectedFolders);
@@ -1845,6 +1884,17 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
         onClose={() => !delBusy && setDel(null)}
         onConfirm={confirmDelete}
       />
+      {revisitPreview && revisitPreviewData ? (
+        <WorkflowReviewModal
+          initialData={revisitPreviewData}
+          filename={view?.meta?.filename || 'workflow.xml'}
+          onReject={() => setRevisitPreview(false)}
+          onNext={() => {
+            setRevisitPreview(false);
+            openCurrentImportReport();
+          }}
+        />
+      ) : null}
       {importReportState ? (
         <ImportReportModal
           filename={importReportState.filename}
@@ -1852,6 +1902,10 @@ export function CockpitTab({ env, onNavigateSection, focusRunId } = {}) {
           canApprove={canApprove}
           isApproved={Boolean(view?.approved)}
           onApprove={handleApprove}
+          onBackToPreview={() => {
+            setImportReportState(null);
+            setRevisitPreview(true);
+          }}
           onFindingAction={(action) => {
             setImportReportState(null);
             onNavigateSection?.(action);

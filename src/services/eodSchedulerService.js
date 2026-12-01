@@ -121,8 +121,6 @@ export const eodSchedulerService = {
   createTarget: (env, body) => send('post', E.targets(env), body),
   updateTarget: (env, id, body) => send('patch', E.target(env, id), body),
   deleteTarget: (env, id) => send('delete', E.target(env, id)),
-  setTargetSecret: (env, id, secret) => send('put', E.targetSecret(env, id), { secret }),
-  clearTargetSecret: (env, id) => send('delete', E.targetSecret(env, id)),
   setMapping: (env, nodeid, targetId) =>
     send('post', E.nodeMappings(env), { nodeid, target_id: targetId }),
   deleteMapping: (env, nodeid) =>
