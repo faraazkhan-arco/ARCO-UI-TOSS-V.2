@@ -757,7 +757,7 @@
 /* ── KPI Summary Row in Overview (Matching Image 1) ── */
 .cr-overview-kpi-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
   align-items: stretch;
   margin-bottom: 12px;
@@ -6718,6 +6718,7 @@
 .cr-overview-kpi-row .cr-kpi-tile {
   --kpi: var(--c-primary);
   min-width: 0;
+  min-height: 64px;
   padding: 8px 12px;
   gap: 10px;
   border-radius: 10px;
@@ -6774,7 +6775,7 @@
   border-bottom: 0;
 }
 .cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stats {
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
   align-items: stretch;
 }
@@ -6786,7 +6787,7 @@
   text-align: left;
   gap: 10px;
   min-width: 0;
-  min-height: 0;
+  min-height: 64px;
   padding: 8px 12px;
   border: 1px solid var(--border-primary);
   border-radius: 10px;
@@ -7704,9 +7705,6 @@
 
 /* ── Responsive layout for Cockpit Overview (KPI tiles, middle summary cards, Run Status) ── */
 @media (max-width: 1280px) {
-  .cr-overview-kpi-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .cr-overview-middle-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: auto;
@@ -7729,11 +7727,6 @@
   }
   .cr-overview-middle-grid .cr-rs-meta-list {
     width: 100%;
-  }
-}
-@media (max-width: 640px) {
-  .cr-overview-kpi-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .cr-trend-tip {
