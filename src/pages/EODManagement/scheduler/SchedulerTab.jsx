@@ -475,9 +475,6 @@ export function SchedulerTab({ initialSection } = {}) {
                     placeholder="UAT"
                   />
                   {codeProblem ? <small className="eodsch-bad">{codeProblem}</small> : null}
-                  <small className="eodsch-muted">
-                    Identifies the environment everywhere: in links, the worker queue and log folders. It cannot be changed later.
-                  </small>
                 </label>
               </div>
             ) : null}
