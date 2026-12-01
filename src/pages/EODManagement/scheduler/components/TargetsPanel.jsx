@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Check, KeyRound, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Button } from '@components/ui/Button/Button';
 import Select from '@components/forms/Select/Select';
 import { AdminModal } from '@components/ui/AdminModal/AdminModal';
@@ -49,7 +49,8 @@ function formOf(t) {
 
 /** "4 jobs, 3 in use", or "no limit"; who else uses the machine goes in the tooltip. */
 function machineText(m) {
-  if (!m || m.max_concurrent == null) return m?.in_use ? `no limit (${m.in_use} in use)` : 'no limit';
+  if (!m || m.max_concurrent == null)
+    return m?.in_use ? `no limit (${m.in_use} in use)` : 'no limit';
   return `${m.in_use}/${m.max_concurrent} in use`;
 }
 
@@ -65,6 +66,9 @@ function bodyOf(f) {
     username: f.username.trim(),
     enabled: f.enabled,
     auth: { method: f.method },
+    // the password (or private key) travels as "secret" in this same request: the server encrypts it and never returns it;
+    // empty on an edit means "keep the saved one"
+    ...(f.method !== 'unconfigured' && f.secret ? { secret: f.secret } : {}),
     host_key: f.pin
       ? { policy: 'strict-fingerprint', fingerprint: f.fingerprint.trim() }
       : { policy: 'unconfigured', fingerprint: '' },
@@ -75,7 +79,7 @@ function bodyOf(f) {
 const OTHER_NODEID = '__other__'; // dropdown choice that reveals a text box for a NODEID the workflow does not use (yet)
 
 /** SSH target servers of one environment, their write-only secrets, and the NODEID mappings that decide which server runs which job. */
-export function TargetsPanel({ env, onReturnToSchedule }) {
+export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSettingsChanged }) {
   const { hasPermission } = useAuth();
   const toast = useToast();
   const canWrite = hasPermission('EOD_SCHEDULER_TARGETS');
@@ -83,7 +87,6 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
   const ready = useResource(() => svc.getReadiness(env), [env]);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(null); // {id?, ...fields}
-  const [secret, setSecret] = useState(null); // {target, value}
   const [removal, setRemoval] = useState(null);
   const [mapRemoval, setMapRemoval] = useState(null); // the NODEID mapping waiting for the user's confirmation
   const [map, setMap] = useState({ nodeid: '', custom: '', target: '' });
@@ -135,18 +138,32 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
               : String(form.limit).trim() !== '' &&
                   !(Number.isInteger(Number(form.limit)) && Number(form.limit) >= 1)
                 ? 'Max jobs at once must be empty (no limit) or a whole number of at least 1.'
-                : '');
+                : !form.id && form.method !== 'unconfigured' && !form.secret.trim()
+                  ? form.method === 'private_key'
+                    ? 'Paste the private key of this server.'
+                    : 'Enter the password of this server.'
+                  : '');
+
+  const ensureSshEnabled = async () => {
+    try {
+      const st = await svc.getSettings(env);
+      if (!st.ssh_execution_enabled) {
+        await svc.updateSettings(env, { ssh_execution_enabled: true });
+      }
+      onSettingsChanged?.();
+    } catch {
+      // the user may not be allowed to change settings: the Execution settings tab still has the switch
+    }
+  };
 
   const save = () =>
     run(
       async () => {
-        const saved = form.id
-          ? await svc.updateTarget(env, form.id, bodyOf(form))
-          : await svc.createTarget(env, bodyOf(form));
-        // the secret goes through its own write-only endpoint, after the server exists (a failure here keeps the dialog open on the saved server)
-        if (form.method !== 'unconfigured' && form.secret) {
-          setForm((f) => ({ ...f, id: saved.id }));
-          await svc.setTargetSecret(env, saved.id, form.secret);
+        if (form.id) await svc.updateTarget(env, form.id, bodyOf(form));
+        else await svc.createTarget(env, bodyOf(form));
+        // the first server of the environment switches "Run commands over SSH" on (it is on by default once a server is connected)
+        if (!form.id && targets.length === 0) {
+          await ensureSshEnabled();
         }
       },
       form.id
@@ -164,16 +181,13 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
             <div>
               <div className="eodsch-mapping-banner-title">Workflow XML Uploaded for {env}</div>
               <div className="eodsch-mapping-banner-desc">
-                Map your NODEID(s) to target servers below. When mapped, you will be taken back to complete the schedule.
+                Map your NODEID(s) to target servers below. When mapped, you will be taken back to
+                complete the schedule.
               </div>
             </div>
           </div>
           {onReturnToSchedule && (
-            <Button
-              size="sm"
-              trailingIcon={ArrowRight}
-              onClick={onReturnToSchedule}
-            >
+            <Button size="sm" trailingIcon={ArrowRight} onClick={onReturnToSchedule}>
               Back to Schedule &amp; Fill Details
             </Button>
           )}
@@ -209,7 +223,7 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
               <th>Address</th>
               <th>Auth</th>
               <th>Host key</th>
-              <th>Secret</th>
+              <th>SSH</th>
               <th>NODEIDs</th>
               <th>Max jobs at once</th>
               <th>Ready</th>
@@ -232,7 +246,7 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
                   <td title={t.host_key.fingerprint}>
                     {t.host_key.policy === 'strict-fingerprint' ? 'pinned' : 'not pinned'}
                   </td>
-                  <td>{t.secret_configured ? 'saved' : 'missing'}</td>
+                  <td>{t.ssh_configured ? 'configured' : 'missing'}</td>
                   <td>{t.nodeids.join(', ') || '—'}</td>
                   <td
                     title={
@@ -244,7 +258,8 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
                     {machineText(t.machine)}
                     {t.machine?.shared_with?.length ? (
                       <div className="eodsch-muted">
-                        shared with {[...new Set(t.machine.shared_with.map((s) => s.environment))].join(', ')}
+                        shared with{' '}
+                        {[...new Set(t.machine.shared_with.map((s) => s.environment))].join(', ')}
                       </div>
                     ) : null}
                   </td>
@@ -281,14 +296,6 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
                         <Button
                           variant="ghost"
                           size="sm"
-                          leadingIcon={KeyRound}
-                          aria-label={`Set the secret of ${t.name}`}
-                          disabled={t.auth.method === 'unconfigured' || !secretsOk}
-                          onClick={() => setSecret({ target: t, value: '' })}
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
                           leadingIcon={Trash2}
                           aria-label={`Delete ${t.name}`}
                           onClick={() => setRemoval(t)}
@@ -302,7 +309,7 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
             {!targets.length ? (
               <tr>
                 <td colSpan={9} className="eodsch-muted">
-                  No target server yet. Add one, pin its host key, save its secret and map its
+                  No target server yet. Add one with its password, pin its host key and map its
                   NODEIDs.
                 </td>
               </tr>
@@ -405,7 +412,10 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
               isLoading={busy}
               onClick={() =>
                 run(
-                  () => svc.setMapping(env, chosenNodeid, map.target),
+                  async () => {
+                    await svc.setMapping(env, chosenNodeid, map.target);
+                    await ensureSshEnabled();
+                  },
                   'Mapping saved. If a workflow was approved, review and approve again.',
                   () => {
                     setMap({ nodeid: '', custom: '', target: '' });
@@ -495,6 +505,7 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
               <input
                 type="checkbox"
                 checked={form.pin}
+                disabled={Boolean(form.id)}
                 onChange={(e) => setForm({ ...form, pin: e.target.checked })}
               />
               Trust only this host key (required to run anything)
@@ -503,20 +514,25 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
               <label className="eodsch-field">
                 Host key fingerprint
                 <input
-                  type="text"
-                  value={form.fingerprint}
+                  type={form.id ? 'password' : 'text'}
+                  value={form.id ? (form.fingerprint ? '••••••••••••••••' : '') : form.fingerprint}
                   placeholder="SHA256:…"
-                  onChange={(e) => setForm({ ...form, fingerprint: e.target.value })}
+                  disabled={Boolean(form.id)}
+                  readOnly={Boolean(form.id)}
+                  onChange={(e) => {
+                    if (!form.id) setForm({ ...form, fingerprint: e.target.value });
+                  }}
                 />
                 <small className="eodsch-muted">
-                  Read it on the server: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256.
-                  Do not copy it from a first connection.
+                  {form.id
+                    ? 'Host key fingerprint is locked and hidden for existing servers.'
+                    : 'Read it on the server: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256. Do not copy it from a first connection.'}
                 </small>
               </label>
             ) : null}
             {form.method === 'private_key' ? (
               <label className="eodsch-field">
-                Private key (optional now; unencrypted RSA, ECDSA or Ed25519)
+                Private key{form.id ? '' : ' (required)'} (unencrypted RSA, ECDSA or Ed25519)
                 <textarea
                   rows={6}
                   spellCheck={false}
@@ -533,7 +549,7 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
             ) : null}
             {form.method === 'password' ? (
               <label className="eodsch-field">
-                Password (optional now)
+                Password{form.id ? '' : ' (required)'}
                 <input
                   type="password"
                   autoComplete="new-password"
@@ -583,79 +599,6 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
       </AdminModal>
 
       <AdminModal
-        title={`Secret for ${secret?.target?.name ?? ''}`}
-        isOpen={Boolean(secret)}
-        onClose={() => !busy && setSecret(null)}
-        footer={
-          <>
-            {secret?.target?.secret_configured ? (
-              <Button
-                variant="danger"
-                onClick={() =>
-                  run(
-                    () => svc.clearTargetSecret(env, secret.target.id),
-                    'Secret removed.',
-                    () => setSecret(null),
-                  )
-                }
-                disabled={busy}
-              >
-                Remove saved secret
-              </Button>
-            ) : null}
-            <Button variant="outline" onClick={() => setSecret(null)} disabled={busy}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() =>
-                run(
-                  () => svc.setTargetSecret(env, secret.target.id, secret.value),
-                  'Secret saved (encrypted).',
-                  () => setSecret(null),
-                )
-              }
-              isLoading={busy}
-              disabled={!secret?.value}
-            >
-              Save secret
-            </Button>
-          </>
-        }
-      >
-        {secret ? (
-          <div className="eodsch-form">
-            <p className="eodsch-muted">
-              The secret is encrypted before it is stored and can never be shown again.{' '}
-              {secret.target.secret_configured ? 'Saving replaces the current one.' : ''}
-            </p>
-            {secret.target.auth.method === 'private_key' ? (
-              <label className="eodsch-field">
-                Private key (unencrypted, RSA, ECDSA or Ed25519)
-                <textarea
-                  rows={8}
-                  spellCheck={false}
-                  autoComplete="off"
-                  value={secret.value}
-                  onChange={(e) => setSecret({ ...secret, value: e.target.value })}
-                  className="eodsch-mono"
-                />
-              </label>
-            ) : (
-              <label className="eodsch-field">
-                Password
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={secret.value}
-                  onChange={(e) => setSecret({ ...secret, value: e.target.value })}
-                />
-              </label>
-            )}
-          </div>
-        ) : null}
-      </AdminModal>
-
-      <AdminModal
         title="Delete this NODEID mapping?"
         isOpen={Boolean(mapRemoval)}
         onClose={() => !busy && setMapRemoval(null)}
@@ -682,8 +625,9 @@ export function TargetsPanel({ env, onReturnToSchedule }) {
         }
       >
         <p>
-          The mapping of NODEID {mapRemoval?.nodeid} to {mapRemoval ? nameOf(mapRemoval.target_id) : ''} is removed. Jobs with
-          this NODEID cannot be approved or run until it is mapped again.
+          The mapping of NODEID {mapRemoval?.nodeid} to{' '}
+          {mapRemoval ? nameOf(mapRemoval.target_id) : ''} is removed. Jobs with this NODEID cannot
+          be approved or run until it is mapped again.
         </p>
       </AdminModal>
 

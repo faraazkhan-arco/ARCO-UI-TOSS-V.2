@@ -128,6 +128,7 @@ export function SchedulerTab({ initialSection } = {}) {
     }
   }, [initialSection]);
   const [focusRun, setFocusRun] = useState('');
+  const [openImportReportOnCockpit, setOpenImportReportOnCockpit] = useState(false);
   const [creating, setCreating] = useState(null);
   const [busy, setBusy] = useState(false);
   const canAdmin = hasPermission('EOD_SCHEDULER_SETTINGS');
@@ -397,6 +398,8 @@ export function SchedulerTab({ initialSection } = {}) {
                     key={env}
                     env={env}
                     focusRunId={focusRun}
+                    openImportReport={openImportReportOnCockpit}
+                    onImportReportOpened={() => setOpenImportReportOnCockpit(false)}
                     onNavigateSection={setSection}
                   />
                 ) : null}
@@ -421,6 +424,10 @@ export function SchedulerTab({ initialSection } = {}) {
                     env={env}
                     focus={envFocus}
                     onReturnToSchedule={() => setSection('schedule')}
+                    onReturnToCockpit={() => {
+                      setOpenImportReportOnCockpit(true);
+                      setSection('cockpit');
+                    }}
                   />
                 ) : null}
                 {/* {section === 'serversQueue' ? (

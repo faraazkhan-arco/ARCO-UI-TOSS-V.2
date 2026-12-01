@@ -9,17 +9,7 @@ import esbuild from 'esbuild';
 
 import { checkExecutionPreflight, jobBucket, normalizeJobState, resolveCurrentRunId } from '../cockpitUtils.js';
 import { parseControlMJobs, buildJobStream } from '../jobStream/controlmStream.js';
-import { analyzeControlMImport } from '../jobStream/controlmImportReport.js';
-import {
-  FORK_JOIN_XML,
-  AC03_TIMED_CHAIN_XML,
-  CROSS_MIDNIGHT_XML,
-  MISSING_EXTERNAL_CONDITION_XML,
-  CYCLE_XML,
-  DUPLICATE_JOBNAME_XML,
-  MALFORMED_XML,
-  MALICIOUS_XXE_XML,
-} from '../__fixtures__/controlmDemoFixtures.js';
+import { importReportFromView } from '../jobStream/backendImportReport.js';
 import { defaultForm, formToSpec, specToForm, validateForm } from '../../scheduler/scheduleSpec.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -68,7 +58,8 @@ async function loadComponent(relPathFromCockpit) {
           export const AlertOctagon = Icon, AlertTriangle = Icon, CheckCircle2 = Icon, FileCheck2 = Icon,
             FolderTree = Icon, Loader2 = Icon, ShieldAlert = Icon, X = Icon, Check = Icon, Circle = Icon,
             Gauge = Icon, GitFork = Icon, Layers = Icon, ListOrdered = Icon, Pause = Icon, Pencil = Icon,
-            Play = Icon, Plus = Icon, Search = Icon, Trash2 = Icon, TrendingUp = Icon;
+            Play = Icon, Plus = Icon, Search = Icon, Trash2 = Icon, TrendingUp = Icon, Ban = Icon, CircleDashed = Icon,
+            HelpCircle = Icon, Hourglass = Icon, SkipForward = Icon, XCircle = Icon, Info = Icon;
         `,
         loader: 'js',
       }));
@@ -146,75 +137,78 @@ test('CockpitTab preflight blocks unapproved, unmapped, unreachable, and error w
   assert.equal(ready.ok, true);
 });
 
-// ── 2. Demo fixtures + Import Report analysis + ImportReportModal ───────────
+// ── 2. XML reading + the import report (built from the server's review) ─────
 
-test('Demo fixtures parse and classify supported, partial, and unsupported findings', { skip: skipXml }, () => {
-  const forkData = parseControlMJobs(FORK_JOIN_XML, DomParser);
-  const forkStream = buildJobStream(forkData);
-  const forkReport = analyzeControlMImport(forkData);
-  assert.equal(forkStream.stats.widestParallel, 2);
-  assert.equal(forkReport.hasUnsupported, false);
-  assert.equal(forkReport.folders[0].folder, 'POC_FORK_JOIN.EOD_FORK_JOIN');
-  assert.equal(forkReport.folders[0].jobCount, 4);
+const XML_OK = `<?xml version="1.0"?><DEFTABLE><FOLDER FOLDER_NAME="F1" DATACENTER="DC"><JOB JOBNAME="A" CMDLINE="echo a"><OUTCOND NAME="a-done" ODATE="ODAT" SIGN="+"/></JOB><JOB JOBNAME="B" CMDLINE="echo b"><INCOND NAME="a-done" ODATE="ODAT" AND_OR="A"/></JOB></FOLDER></DEFTABLE>`;
+const XML_MALFORMED = '<DEFTABLE><FOLDER>';
+const XML_XXE = `<?xml version="1.0"?><!DOCTYPE d [<!ENTITY x SYSTEM "file:///etc/passwd">]><DEFTABLE><FOLDER FOLDER_NAME="F"><JOB JOBNAME="A" CMDLINE="&x;"/></FOLDER></DEFTABLE>`;
 
-  const timedReport = analyzeControlMImport(parseControlMJobs(AC03_TIMED_CHAIN_XML, DomParser));
-  assert.equal(timedReport.hasUnsupported, false);
-  assert.equal(timedReport.counts.totalJobs, 3);
-
-  const midnightReport = analyzeControlMImport(parseControlMJobs(CROSS_MIDNIGHT_XML, DomParser));
-  assert.equal(midnightReport.hasUnsupported, false);
-  assert.ok(midnightReport.findings.some((f) => f.code === 'CROSS_MIDNIGHT_WINDOW' && f.affectedJobs.includes('NIGHT_PREP')));
-
-  const extCondReport = analyzeControlMImport(parseControlMJobs(MISSING_EXTERNAL_CONDITION_XML, DomParser));
-  assert.equal(extCondReport.hasUnsupported, false);
-  assert.ok(extCondReport.findings.some((f) => f.code === 'MISSING_EXTERNAL_CONDITION' && f.affectedJobs.includes('WAIT_EXT_FEED')));
-
-  const cycleReport = analyzeControlMImport(parseControlMJobs(CYCLE_XML, DomParser));
-  assert.equal(cycleReport.hasUnsupported, true);
-  assert.ok(cycleReport.findings.some((f) => f.code === 'DEPENDENCY_CYCLE' && f.affectedJobs.length === 3));
-
-  const dupReport = analyzeControlMImport(parseControlMJobs(DUPLICATE_JOBNAME_XML, DomParser));
-  assert.equal(dupReport.hasUnsupported, true);
-  assert.ok(dupReport.findings.some((f) => f.code === 'DUPLICATE_JOBNAME' && f.affectedJobs.includes('DUP_CALC')));
-
-  assert.throws(() => parseControlMJobs(MALFORMED_XML, DomParser), /not valid XML|No JOB elements found/i);
-  assert.throws(() => parseControlMJobs(MALICIOUS_XXE_XML, DomParser), /Unsafe XML/i);
+test('the browser only reads the XML for the flow preview; unsafe or broken files are refused', { skip: skipXml }, () => {
+  const data = parseControlMJobs(XML_OK, DomParser);
+  assert.equal(buildJobStream(data).stats.widestParallel >= 1, true);
+  assert.throws(() => parseControlMJobs(XML_MALFORMED, DomParser), /not valid XML|No JOB elements found/i);
+  assert.throws(() => parseControlMJobs(XML_XXE, DomParser), /Unsafe XML/i);
 });
 
-test('ImportReportModal renders per-folder counts, findings, and disables Approve when unsupported findings exist', { skip: skipXml }, async () => {
+const serverView = {
+  meta: { filename: 'eod.xml' },
+  folders: [
+    { folder: 'EOD', jobs: [{ name: 'LOAD' }, { name: 'RUN_AS_JOB' }, { name: 'WAITS', cyclic: true }, { name: 'FINE' }] },
+  ],
+  errors: [
+    'EOD/RUN_AS_JOB: RUN_AS is not supported (RUN_AS_UNSUPPORTED)',
+    'EOD/LOAD: SSH execution is disabled (SSH_EXECUTION_DISABLED)',
+  ],
+  warnings: ['EOD/WAITS: waits on a condition no job in this file produces'],
+};
+
+test('the import report is built from the server review: errors block, warnings are partial, the rest is supported', () => {
+  const report = importReportFromView(serverView);
+  assert.equal(report.hasUnsupported, true);
+  assert.deepEqual(report.counts, { totalJobs: 4, totalFolders: 1, supported: 1, partial: 1, unsupported: 2 });
+  const runAs = report.findings.find((f) => f.code === 'RUN_AS_UNSUPPORTED');
+  assert.equal(runAs.severity, 'unsupported');
+  assert.equal(runAs.fixIn, 'xml');
+  assert.deepEqual(runAs.affectedJobs, ['RUN_AS_JOB']);
+  assert.equal(report.findings.find((f) => f.code === 'SSH_EXECUTION_DISABLED').fixIn, 'environment');
+  assert.equal(report.findings.find((f) => f.severity === 'partial').affectedJobs[0], 'WAITS');
+  assert.equal(report.folders[0].cyclicCount, 1);
+
+  const clean = importReportFromView({ meta: { filename: 'ok.xml' }, folders: serverView.folders, errors: [], warnings: [] });
+  assert.equal(clean.hasUnsupported, false);
+  assert.equal(clean.counts.supported, 4);
+});
+
+test('ImportReportModal renders the compatibility breakdown and findings, and disables Approve when the server reports errors', { skip: skipXml }, async () => {
   const { ImportReportModal } = await loadComponent('jobStream/ImportReportModal.jsx');
-  const cycleReport = analyzeControlMImport(parseControlMJobs(CYCLE_XML, DomParser));
+  const props = { canApprove: true, isApproved: false, disablePortal: true, onApprove: () => {}, onClose: () => {} };
 
   const blockedHtml = renderToStaticMarkup(
     React.createElement(ImportReportModal, {
-      filename: 'cycle.xml',
-      report: cycleReport,
-      canApprove: true,
-      isApproved: false,
-      disablePortal: true,
-      onApprove: () => {},
-      onClose: () => {},
+      ...props,
+      filename: 'eod.xml',
+      report: importReportFromView(serverView),
+      extraSection: React.createElement('section', { className: 'jsv-server-section' }, 'SERVERS-CARD'),
     }),
   );
+  // order: the unsupported findings, the target servers card under them, then the warnings as their own card
+  const at = (re) => blockedHtml.search(re);
+  assert.ok(at(/jsv-finding-card is-unsupported/) < at(/SERVERS-CARD/));
+  assert.ok(at(/SERVERS-CARD/) < at(/jsv-finding-card is-partial/));
   assert.match(blockedHtml, /Import Report/);
-  assert.match(blockedHtml, /CYCLE_BATCH/);
-  assert.match(blockedHtml, /DEPENDENCY_CYCLE/);
-  assert.match(blockedHtml, /CYCLE_A/);
+  assert.match(blockedHtml, /RUN_AS_UNSUPPORTED/);
+  assert.match(blockedHtml, /RUN_AS_JOB/);
   assert.match(blockedHtml, /<button[^>]*disabled=""[^>]*>.*Approve( and Import)?<\/button>/);
 
-  const cleanReport = analyzeControlMImport(parseControlMJobs(FORK_JOIN_XML, DomParser));
   const readyHtml = renderToStaticMarkup(
     React.createElement(ImportReportModal, {
-      filename: 'fork_join.xml',
-      report: cleanReport,
-      canApprove: true,
-      isApproved: false,
-      disablePortal: true,
-      onApprove: () => {},
-      onClose: () => {},
+      ...props,
+      filename: 'ok.xml',
+      report: importReportFromView({ meta: { filename: 'ok.xml' }, folders: serverView.folders, errors: [], warnings: [] }),
     }),
   );
-  assert.match(readyHtml, /EOD_FORK_JOIN/);
+  assert.match(readyHtml, /No issues or unsupported constructs/);
+  assert.doesNotMatch(readyHtml, /Per-Folder Counts|Supported Jobs/); // the report shows what the server says, not job and folder counts
   assert.doesNotMatch(readyHtml, /<button[^>]*disabled=""[^>]*>.*Approve( and Import)?<\/button>/);
 });
 

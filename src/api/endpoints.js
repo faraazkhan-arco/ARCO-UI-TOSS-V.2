@@ -319,7 +319,6 @@ const endpoints = {
       `/eod-scheduler/${encodeURIComponent(env)}/workflows/${id}/folders/${encodeURIComponent(folder)}/jobs/${encodeURIComponent(job)}/`,
     targets: (env) => `/eod-scheduler/${encodeURIComponent(env)}/targets/`,
     target: (env, id) => `/eod-scheduler/${encodeURIComponent(env)}/targets/${encodeURIComponent(id)}/`,
-    targetSecret: (env, id) => `/eod-scheduler/${encodeURIComponent(env)}/targets/${encodeURIComponent(id)}/secret/`,
     nodeMappings: (env) => `/eod-scheduler/${encodeURIComponent(env)}/node-mappings/`,
     readiness: (env) => `/eod-scheduler/${encodeURIComponent(env)}/ssh-readiness/`,
     // Control Run Cockpit

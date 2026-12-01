@@ -1,22 +1,4 @@
-/**
- * Cockpit Data Source: Provides seed data matching the UI screenshots
- * (Run #10 SIT Finished and Run #1 DEV Running/Needs attention)
- * and connects with live backend APIs (eodSchedulerService).
- */
-
-// Group color mapping matching the orchestrator design
-export const GROUP_COLORS = {
-  'INTRADAY': '#3b82f6',
-  'PRE-EOD': '#10b981',
-  'MARKET-DATA': '#8b5cf6',
-  'TRADE-FEEDS': '#06b6d4',
-  'EOD-CORE': '#f59e0b',
-  'REPORTS': '#ec4899',
-  'ACCOUNTING': '#6366f1',
-  'COLLATERAL': '#14b8a6',
-};
-
-export const getGroupColor = (group) => GROUP_COLORS[group] || '#64748b';
+/** Generated sample workflow and runs, for the unit tests only (the app reads everything from the server). */
 
 // Group job counts from screenshot 0
 export const APPLICATION_GROUPS = [
@@ -252,51 +234,3 @@ export const PAST_RUNS_LIST = [
   { id: 8, environment: 'sit', status: 'Finished', started_at: '2026-10-26T11:31:02Z', ended_at: '2026-10-26T11:34:10Z', total_jobs: 309 },
   { id: 1, environment: 'dev', status: 'Needs attention', started_at: '2026-11-09T18:25:32Z', ended_at: null, total_jobs: 309 },
 ];
-
-/**
- * Loads run data from live backend eodSchedulerService.
- * Returns null if no run exists yet.
- */
-export async function loadCockpitRun(environment = 'sit', runId = null, useDemo = false) {
-  if (useDemo) {
-    if (runId === 1 || (runId == null && String(environment).toLowerCase() === 'dev')) {
-      return getRun1Data();
-    }
-    return getRun10Data();
-  }
-
-  try {
-    const { eodSchedulerService } = await import('@services/eodSchedulerService');
-    const data = await eodSchedulerService.getCockpitRun(environment, runId);
-    if (data && data.jobs) {
-      return data;
-    }
-  } catch (err) {
-    // 404 means no run yet in this environment
-    if (err?.response?.status === 404) {
-      return null;
-    }
-  }
-
-  return null;
-}
-
-export async function loadCockpitDefinition(environment = 'sit', useDemo = false) {
-  if (useDemo) {
-    return SAMPLE_DEFINITION;
-  }
-
-  try {
-    const { eodSchedulerService } = await import('@services/eodSchedulerService');
-    const data = await eodSchedulerService.getCockpitDefinition(environment);
-    if (data && data.jobs && data.jobs.length > 0) {
-      return data;
-    }
-  } catch (err) {
-    if (err?.response?.status === 404) {
-      return null;
-    }
-  }
-
-  return null;
-}
