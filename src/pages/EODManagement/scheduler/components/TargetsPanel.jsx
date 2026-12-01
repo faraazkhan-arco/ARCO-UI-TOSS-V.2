@@ -19,7 +19,6 @@ const EMPTY = {
   pin: true,
   fingerprint: '',
   secret: '',
-  limit: '',
 };
 
 const CHECK_LABELS = {
@@ -40,7 +39,6 @@ function formOf(t) {
     pin: t.host_key.policy === 'strict-fingerprint',
     fingerprint: t.host_key.fingerprint || '',
     secret: '',
-    limit: t.machine?.max_concurrent ?? '',
   };
 }
 
@@ -71,7 +69,7 @@ function bodyOf(f) {
     host_key: f.pin
       ? { policy: 'strict-fingerprint', fingerprint: f.fingerprint.trim() }
       : { policy: 'unconfigured', fingerprint: '' },
-    max_concurrent: String(f.limit).trim() === '' ? null : Number(f.limit),
+    // No "max jobs at once" in the form: max_concurrent is not sent, so a new machine has no limit and an existing machine keeps its limit.
   };
 }
 
@@ -134,14 +132,11 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
             ? 'The port must be 1 to 65535.'
             : form.pin && !isFingerprint(form.fingerprint)
               ? 'The fingerprint must look like SHA256:… (as printed by ssh-keygen -lf).'
-              : String(form.limit).trim() !== '' &&
-                  !(Number.isInteger(Number(form.limit)) && Number(form.limit) >= 1)
-                ? 'Max jobs at once must be empty (no limit) or a whole number of at least 1.'
-                : !form.id && form.method !== 'unconfigured' && !form.secret.trim()
-                  ? form.method === 'private_key'
-                    ? 'Paste the private key of this server.'
-                    : 'Enter the password of this server.'
-                  : '');
+              : !form.id && form.method !== 'unconfigured' && !form.secret.trim()
+                ? form.method === 'private_key'
+                  ? 'Paste the private key of this server.'
+                  : 'Enter the password of this server.'
+                : '');
 
   const ensureSshEnabled = async () => {
     try {
@@ -561,29 +556,6 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
                 </small>
               </label>
             ) : null}
-            <label className="eodsch-field">
-              Max jobs at once on this machine
-              <input
-                type="number"
-                min="1"
-                step="1"
-                placeholder="no limit"
-                value={form.limit}
-                onChange={(e) => setForm({ ...form, limit: e.target.value })}
-              />
-              <small className="eodsch-muted">
-                Counts jobs from every environment and workflow that runs on this machine. Leave
-                empty for no limit. Jobs over the limit wait for a free slot.
-              </small>
-              {(() => {
-                const shared = sharedText(targets.find((t) => t.id === form.id)?.machine);
-                return shared ? (
-                  <small className="eodsch-bad">
-                    This machine is also used by {shared}; changing the limit applies to them too.
-                  </small>
-                ) : null;
-              })()}
-            </label>
             {formProblem ? <small className="eodsch-bad">{formProblem}</small> : null}
           </div>
         ) : null}
