@@ -3,7 +3,6 @@ import { ArrowLeft, ArrowRight, Check, Pencil, Plus, Trash2, X } from 'lucide-re
 import { Button } from '@components/ui/Button/Button';
 import Select from '@components/forms/Select/Select';
 import { AdminModal } from '@components/ui/AdminModal/AdminModal';
-import { Toggle } from '@components/ui/Toggle/Toggle';
 import { useAuth } from '@hooks/useAuth';
 import { useToast } from '@hooks/useToast';
 import { eodSchedulerService as svc, errorText } from '@services/eodSchedulerService';
@@ -19,7 +18,6 @@ const EMPTY = {
   method: 'password',
   pin: true,
   fingerprint: '',
-  enabled: true,
   secret: '',
   limit: '',
 };
@@ -41,7 +39,6 @@ function formOf(t) {
     method: t.auth.method,
     pin: t.host_key.policy === 'strict-fingerprint',
     fingerprint: t.host_key.fingerprint || '',
-    enabled: t.enabled,
     secret: '',
     limit: t.machine?.max_concurrent ?? '',
   };
@@ -64,7 +61,9 @@ function bodyOf(f) {
     host: f.host.trim(),
     port: Number(f.port),
     username: f.username.trim(),
-    enabled: f.enabled,
+    // There is no Enabled switch in the form: a new server is always created enabled (the API would default it to disabled, and a
+    // disabled server can run nothing); an edit leaves "enabled" out so the server keeps its current state.
+    ...(f.id ? {} : { enabled: true }),
     auth: { method: f.method },
     // the password (or private key) travels as "secret" in this same request: the server encrypts it and never returns it;
     // empty on an edit means "keep the saved one"
@@ -585,14 +584,6 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
                 ) : null;
               })()}
             </label>
-            <div className="eodsch-field-inline">
-              <span>Enabled</span>
-              <Toggle
-                checked={form.enabled}
-                onChange={(v) => setForm({ ...form, enabled: v })}
-                ariaLabel="Enabled"
-              />
-            </div>
             {formProblem ? <small className="eodsch-bad">{formProblem}</small> : null}
           </div>
         ) : null}
