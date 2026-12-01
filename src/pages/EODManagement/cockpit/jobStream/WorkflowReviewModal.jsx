@@ -10,13 +10,13 @@ import {
   FolderOpen,
   FolderTree,
   GitFork,
+  Import,
   Layers,
   Loader2,
   MoveDown,
   MoveRight,
   Repeat,
   RotateCcw,
-  Upload,
   Workflow,
   X,
 } from 'lucide-react';
@@ -350,7 +350,7 @@ export function WorkflowReviewModal({
               <Button
                 variant="primary"
                 size="sm"
-                leadingIcon={importing ? Loader2 : Upload}
+                leadingIcon={importing ? Loader2 : Import}
                 isLoading={importing}
                 disabled={state.status !== 'ready'}
                 title="Upload and validate this workflow on the server"
