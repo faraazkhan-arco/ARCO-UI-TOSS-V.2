@@ -7,7 +7,7 @@ import Select from '@components/forms/Select/Select';
 import { useAuth } from '@hooks/useAuth';
 import { useToast } from '@hooks/useToast';
 import { eodSchedulerService as svc, errorText } from '@services/eodSchedulerService';
-import { engineNotice, isEnvironmentCode } from './schedulerModel';
+import { engineNotice, environmentLabel, isEnvironmentCode } from './schedulerModel';
 import { usePolling, useResource } from './useResource';
 import { RunsPanel } from './components/RunsPanel';
 import { EnvironmentPanel } from './components/EnvironmentPanel';
@@ -247,8 +247,8 @@ export function SchedulerTab({ initialSection } = {}) {
   const create = async () => {
     setBusy(true);
     try {
-      // creating.code is already trimmed in the input's onChange
-      const made = await svc.createEnvironment(creating.code, creating.name.trim());
+      // creating.code is already trimmed in the input's onChange. The name is optional: when it is left empty the server uses the code.
+      const made = await svc.createEnvironment(creating.code, creating.name.trim() || undefined);
       toast.success(`Environment ${made.code} created.`);
       setCreating(null);
       await envs.reload(true);
@@ -329,7 +329,7 @@ export function SchedulerTab({ initialSection } = {}) {
                 placeholder="Select environment…"
                 options={list.map((e) => ({
                   value: e.code,
-                  label: `${e.code} — ${e.name}${e.enabled ? '' : ' (disabled)'}`,
+                  label: environmentLabel(e),
                 }))}
               />
             </div>
@@ -456,7 +456,7 @@ export function SchedulerTab({ initialSection } = {}) {
                 <Button
                   onClick={create}
                   isLoading={busy}
-                  disabled={!creating?.code || !creating?.name.trim() || Boolean(codeProblem)}
+                  disabled={!creating?.code || Boolean(codeProblem)}
                 >
                   Create
                 </Button>
@@ -475,9 +475,12 @@ export function SchedulerTab({ initialSection } = {}) {
                     placeholder="UAT"
                   />
                   {codeProblem ? <small className="eodsch-bad">{codeProblem}</small> : null}
+                  <small className="eodsch-muted">
+                    Identifies the environment everywhere: in links, the worker queue and log folders.
+                  </small>
                 </label>
                 <label className="eodsch-field">
-                  Name
+                  Description (optional)
                   <input
                     type="text"
                     value={creating.name}
@@ -485,6 +488,9 @@ export function SchedulerTab({ initialSection } = {}) {
                     onChange={(e) => setCreating({ ...creating, name: e.target.value })}
                     placeholder="User acceptance testing"
                   />
+                  <small className="eodsch-muted">
+                    Shown next to the code in the environment list. Leave empty if the code says it all.
+                  </small>
                 </label>
               </div>
             ) : null}

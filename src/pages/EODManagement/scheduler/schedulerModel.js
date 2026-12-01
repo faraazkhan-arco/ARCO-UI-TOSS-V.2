@@ -381,6 +381,17 @@ export const isFingerprint = (text) => FINGERPRINT.test(String(text ?? '').trim(
 const ENV_CODE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$/;
 export const isEnvironmentCode = (text) => ENV_CODE.test(String(text ?? ''));
 
+/**
+ * How an environment is named in lists: the code (its identity: URL, queue and log folder), followed by the name only when the name says
+ * something the code does not. The name is optional and defaults to the code on the server, so "UAT — UAT" is shown as just "UAT".
+ */
+export function environmentLabel(env) {
+  const code = String(env?.code ?? '');
+  const name = String(env?.name ?? '').trim();
+  const label = name && name.toLowerCase() !== code.toLowerCase() ? `${code} — ${name}` : code;
+  return env && env.enabled === false ? `${label} (disabled)` : label;
+}
+
 /** The settings that differ from what is stored, ready for a PATCH (nothing sent for unchanged fields). */
 export function settingsChanges(original, draft, keys) {
   const out = {};
