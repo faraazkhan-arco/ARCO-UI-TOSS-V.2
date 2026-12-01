@@ -247,8 +247,8 @@ export function SchedulerTab({ initialSection } = {}) {
   const create = async () => {
     setBusy(true);
     try {
-      // creating.code is already trimmed in the input's onChange. The name is optional: when it is left empty the server uses the code.
-      const made = await svc.createEnvironment(creating.code, creating.name.trim() || undefined);
+      // creating.code is already trimmed in the input's onChange. No separate name is sent: the server uses the code as the name.
+      const made = await svc.createEnvironment(creating.code);
       toast.success(`Environment ${made.code} created.`);
       setCreating(null);
       await envs.reload(true);
@@ -348,7 +348,7 @@ export function SchedulerTab({ initialSection } = {}) {
                 size="sm"
                 variant="outline"
                 leadingIcon={Plus}
-                onClick={() => setCreating({ code: '', name: '' })}
+                onClick={() => setCreating({ code: '' })}
               >
                 New Environment
               </Button>
@@ -466,7 +466,7 @@ export function SchedulerTab({ initialSection } = {}) {
             {creating ? (
               <div className="eodsch-form">
                 <label className="eodsch-field">
-                  Code (also the queue name, cannot be changed)
+                  Name
                   <input
                     type="text"
                     value={creating.code}
@@ -476,20 +476,7 @@ export function SchedulerTab({ initialSection } = {}) {
                   />
                   {codeProblem ? <small className="eodsch-bad">{codeProblem}</small> : null}
                   <small className="eodsch-muted">
-                    Identifies the environment everywhere: in links, the worker queue and log folders.
-                  </small>
-                </label>
-                <label className="eodsch-field">
-                  Description (optional)
-                  <input
-                    type="text"
-                    value={creating.name}
-                    maxLength={255}
-                    onChange={(e) => setCreating({ ...creating, name: e.target.value })}
-                    placeholder="User acceptance testing"
-                  />
-                  <small className="eodsch-muted">
-                    Shown next to the code in the environment list. Leave empty if the code says it all.
+                    Identifies the environment everywhere: in links, the worker queue and log folders. It cannot be changed later.
                   </small>
                 </label>
               </div>
