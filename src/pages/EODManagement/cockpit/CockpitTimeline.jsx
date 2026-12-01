@@ -350,7 +350,7 @@ export function CockpitTimeline({
         <span><i className="cr-tl-key st-done" /> Completed</span>
         <span><i className="cr-tl-key st-failed" /> Failed</span>
         <span><i className="cr-tl-key st-running" /> Running</span>
-        <span><i className="cr-tl-key st-on-hold" /> On hold</span>
+        <span><i className="cr-tl-key st-skipped" /> Skipped</span>
         <span><i className="cr-tl-key st-waiting" /> Other</span>
         <span><i className="cr-tl-key hot" /> Critical chain</span>
       </div>

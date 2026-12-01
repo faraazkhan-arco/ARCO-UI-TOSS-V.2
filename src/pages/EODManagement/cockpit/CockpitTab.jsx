@@ -93,6 +93,7 @@ export function CockpitTab({
   const [previewFile, setPreviewFile] = useState(null); // the XML being reviewed before it is imported
   const [revisitPreview, setRevisitPreview] = useState(false); // revisiting workflow preview from Import Report
   const [importReportState, setImportReportState] = useState(null); // post-upload import report (S2-41)
+  const [pendingImportReport, setPendingImportReport] = useState(false); // open Import Report modal after Upload & Validate
   const lastActiveRunIdRef = useRef(null);
   const lastFocusedRunIdRef = useRef(null);
 
@@ -359,14 +360,6 @@ export function CockpitTab({
         lastActiveRunIdRef.current = activeId;
         setSelectedRunId(activeId);
         setActiveView('overview');
-        if (activeRunningRun.folder) {
-          setScope((prev) => {
-            if (prev.type === 'xml') {
-              return { type: 'workflow', folder: activeRunningRun.folder };
-            }
-            return prev;
-          });
-        }
       }
     }
   }, [activeRunningRun]);
@@ -377,14 +370,8 @@ export function CockpitTab({
       const freshId = String(freshRun.id || freshRun.run_id || '');
       if (freshId) {
         setSelectedRunId(freshId);
-        if (freshRun.folder && String(lastActiveRunIdRef.current) !== freshId) {
+        if (String(lastActiveRunIdRef.current) !== freshId) {
           lastActiveRunIdRef.current = freshId;
-          setScope((prev) => {
-            if (prev.type === 'xml') {
-              return { type: 'workflow', folder: freshRun.folder };
-            }
-            return prev;
-          });
         }
       }
     }
@@ -846,6 +833,9 @@ export function CockpitTab({
         toast.success(`${file.name} stored. Choose it in "Workflow file" to view and run it.`);
       }
       await Promise.all([wf.reload(true), def.reload(true), runsList.reload(true)]);
+      if (isNewEnvSetup && done.uploaded?.active !== false) {
+        setPendingImportReport(true);
+      }
     }
     return Boolean(done);
   };
@@ -966,6 +956,15 @@ export function CockpitTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openImportReport, wf.loading, view?.loaded, view?.approved]);
 
+  useEffect(() => {
+    if (!pendingImportReport || wf.loading) return;
+    if (view?.loaded) {
+      setImportReportState(buildCurrentImportReport());
+    }
+    setPendingImportReport(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingImportReport, wf.loading, view]);
+
   const revisitPreviewData = useMemo(() => {
     if (!revisitPreview || !view?.loaded) return null;
     const jobs = (view.folders || []).flatMap((f) =>
@@ -1022,9 +1021,6 @@ export function CockpitTab({
         const newRunFolder = answer.result?.runs?.[0]?.folder;
         if (newRunId) {
           setSelectedRunId(newRunId);
-        }
-        if (newRunFolder) {
-          setScope({ type: 'workflow', folder: newRunFolder });
         }
         await runDetail.reload(true);
         setActiveView('overview');
@@ -1911,12 +1907,14 @@ export function CockpitTab({
             onNavigateSection?.(action);
           }}
           approveBlockedReason={
-            isNewEnvSetup && setup.data && !view?.approved
-              ? setupTargets.length === 0
-                ? 'Add a target server and map the NODEIDs before approving.'
-                : setupUnmapped > 0
-                  ? `${setupUnmapped} NODEID${setupUnmapped === 1 ? '' : 's'} not mapped to a target server yet.`
-                  : ''
+            isNewEnvSetup && !view?.approved
+              ? !setup.data
+                ? 'Checking target server connections...'
+                : setupTargets.length === 0
+                  ? 'Add a target server and map the NODEIDs before approving.'
+                  : setupUnmapped > 0
+                    ? `${setupUnmapped} NODEID${setupUnmapped === 1 ? '' : 's'} not mapped to a target server yet.`
+                    : ''
               : ''
           }
           extraSection={

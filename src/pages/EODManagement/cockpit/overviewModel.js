@@ -77,12 +77,11 @@ export function overviewFilters(counts) {
     { id: 'DONE', label: 'Done', count: c.done || 0 },
     { id: 'FAILED', label: 'Failed', count: c.failed || 0 },
     { id: 'RUNNING', label: 'Running', count: c.running || 0 },
-    { id: 'HOLD', label: 'On Hold', count: c.on_hold || 0 },
+    { id: 'SKIPPED', label: 'Skipped', count: c.skipped || 0 },
     { id: 'WAITING', label: 'Waiting', count: c.waiting || 0 },
   ];
   const extra = [
     { id: 'UNKNOWN', label: 'Unknown', count: c.unknown || 0 },
-    { id: 'SKIPPED', label: 'Skipped', count: c.skipped || 0 },
     { id: 'CANCELLED', label: 'Cancelled', count: c.cancelled || 0 },
   ].filter((f) => f.count > 0);
   return [...base, ...extra];

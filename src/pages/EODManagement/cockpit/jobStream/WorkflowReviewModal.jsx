@@ -5,7 +5,6 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
-  CheckCircle2,
   Database,
   FileCode,
   FolderOpen,
@@ -17,6 +16,7 @@ import {
   MoveRight,
   Repeat,
   RotateCcw,
+  Upload,
   Workflow,
   X,
 } from 'lucide-react';
@@ -47,9 +47,18 @@ function Stat({ icon: Icon, tone, label, value }) {
  * @param {() => void} onReject                discard the file
  * @param {() => Promise<boolean>} onApprove   runs the existing upload; resolves true when it worked
  */
-export function WorkflowReviewModal({ file, initialData = null, filename = '', onReject, onApprove, onNext = null }) {
+export function WorkflowReviewModal({
+  file,
+  initialData = null,
+  filename = '',
+  onReject,
+  onApprove,
+  onNext = null,
+}) {
   const [state, setState] = useState(() =>
-    initialData ? { status: 'ready', data: initialData, error: '' } : { status: 'loading', data: null, error: '' },
+    initialData
+      ? { status: 'ready', data: initialData, error: '' }
+      : { status: 'loading', data: null, error: '' },
   );
   const [direction, setDirection] = useState('LR');
   const [selectedId, setSelectedId] = useState(null);
@@ -72,7 +81,12 @@ export function WorkflowReviewModal({ file, initialData = null, filename = '', o
         const data = parseControlMJobs(text);
         if (live) setState({ status: 'ready', data, error: '' });
       } catch (err) {
-        if (live) setState({ status: 'error', data: null, error: err.message || 'Failed to read the file.' });
+        if (live)
+          setState({
+            status: 'error',
+            data: null,
+            error: err.message || 'Failed to read the file.',
+          });
       }
     })();
     return () => {
@@ -158,14 +172,30 @@ export function WorkflowReviewModal({ file, initialData = null, filename = '', o
 
           <div className="jsv-actions">
             <div className="jsv-toggle" role="group" aria-label="Flow direction">
-              <button type="button" className={direction === 'LR' ? 'is-on' : ''} onClick={() => setDirection('LR')} aria-pressed={direction === 'LR'}>
+              <button
+                type="button"
+                className={direction === 'LR' ? 'is-on' : ''}
+                onClick={() => setDirection('LR')}
+                aria-pressed={direction === 'LR'}
+              >
                 <MoveRight size={14} /> Horizontal
               </button>
-              <button type="button" className={direction === 'TB' ? 'is-on' : ''} onClick={() => setDirection('TB')} aria-pressed={direction === 'TB'}>
+              <button
+                type="button"
+                className={direction === 'TB' ? 'is-on' : ''}
+                onClick={() => setDirection('TB')}
+                aria-pressed={direction === 'TB'}
+              >
                 <MoveDown size={14} /> Vertical
               </button>
             </div>
-            <Button variant="outline" size="sm" leadingIcon={RotateCcw} onClick={() => setResetKey((k) => k + 1)} disabled={state.status !== 'ready'}>
+            <Button
+              variant="outline"
+              size="sm"
+              leadingIcon={RotateCcw}
+              onClick={() => setResetKey((k) => k + 1)}
+              disabled={state.status !== 'ready'}
+            >
               Reset layout
             </Button>
           </div>
@@ -181,14 +211,38 @@ export function WorkflowReviewModal({ file, initialData = null, filename = '', o
             <span className="jsv-sep" />
             <Stat icon={Activity} tone="primary" label="Total jobs" value={stats.totalJobs} />
             <Stat icon={FolderTree} tone="info" label="Folders" value={stats.folders} />
-            <Stat icon={Layers} tone="primary" label="Max depth" value={`${stats.maxDepth} levels`} />
+            <Stat
+              icon={Layers}
+              tone="primary"
+              label="Max depth"
+              value={`${stats.maxDepth} levels`}
+            />
             <Stat icon={Workflow} tone="primary" label="Stages" value={stats.stages} />
-            <Stat icon={GitFork} tone="success" label="Widest parallel" value={stats.widestParallel} />
-            <Stat icon={GitFork} tone="success" label="Condition links" value={stats.conditionLinks} />
-            {stats.cyclicJobs > 0 && <Stat icon={Repeat} tone="info" label="Cyclic" value={stats.cyclicJobs} />}
-            {stats.criticalJobs > 0 && <Stat icon={AlertCircle} tone="warning" label="Critical" value={stats.criticalJobs} />}
+            <Stat
+              icon={GitFork}
+              tone="success"
+              label="Widest parallel"
+              value={stats.widestParallel}
+            />
+            <Stat
+              icon={GitFork}
+              tone="success"
+              label="Condition links"
+              value={stats.conditionLinks}
+            />
+            {stats.cyclicJobs > 0 && (
+              <Stat icon={Repeat} tone="info" label="Cyclic" value={stats.cyclicJobs} />
+            )}
+            {stats.criticalJobs > 0 && (
+              <Stat icon={AlertCircle} tone="warning" label="Critical" value={stats.criticalJobs} />
+            )}
             {stats.unresolvedConditions > 0 && (
-              <Stat icon={AlertTriangle} tone="warning" label="Conditions set outside this file" value={stats.unresolvedConditions} />
+              <Stat
+                icon={AlertTriangle}
+                tone="warning"
+                label="Conditions set outside this file"
+                value={stats.unresolvedConditions}
+              />
             )}
           </div>
         )}
@@ -269,10 +323,17 @@ export function WorkflowReviewModal({ file, initialData = null, filename = '', o
         )}
         <footer className="jsv-footer jsv-report-footer">
           <div className="jsv-report-footer-note">
-            Compatibility (supported, partial, unsupported) is checked by the server once the file is uploaded.
+            Compatibility (supported, partial, unsupported) is checked by the server once the file
+            is uploaded.
           </div>
           <div className="jsv-report-footer-actions">
-            <Button variant="outline" size="sm" leadingIcon={X} onClick={onReject} disabled={importing}>
+            <Button
+              variant="outline"
+              size="sm"
+              leadingIcon={X}
+              onClick={onReject}
+              disabled={importing}
+            >
               {onNext ? 'Close' : 'Reject'}
             </Button>
             {onNext ? (
@@ -289,13 +350,13 @@ export function WorkflowReviewModal({ file, initialData = null, filename = '', o
               <Button
                 variant="primary"
                 size="sm"
-                leadingIcon={importing ? Loader2 : CheckCircle2}
+                leadingIcon={importing ? Loader2 : Upload}
                 isLoading={importing}
                 disabled={state.status !== 'ready'}
-                title="Upload this workflow; the server then reports what is supported"
+                title="Upload and validate this workflow on the server"
                 onClick={approve}
               >
-                Approve
+                Import Workflow
               </Button>
             )}
           </div>

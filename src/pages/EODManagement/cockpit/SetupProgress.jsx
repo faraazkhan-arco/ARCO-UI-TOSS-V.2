@@ -20,7 +20,12 @@ export function SetupProgress({
   const steps = [
     { key: 'upload', label: 'Upload XML', Icon: Upload, done: uploaded },
     { key: 'review', label: 'Review import report', Icon: FileSearch, done: uploaded && approved },
-    { key: 'servers', label: 'Connect target servers', Icon: Server, done: uploaded && serversReady },
+    {
+      key: 'servers',
+      label: 'Connect target servers',
+      Icon: Server,
+      done: uploaded && serversReady,
+    },
     { key: 'approve', label: 'Approve and run', Icon: Rocket, done: approved },
   ];
   const current = steps.findIndex((s) => !s.done);
@@ -34,16 +39,7 @@ export function SetupProgress({
     hint = hasTargets
       ? `${unmapped} NODEID${unmapped === 1 ? '' : 's'} still need a target server.`
       : 'No target server exists yet. Add one and map the workflow to it.';
-    action = (
-      <>
-        <Button variant="primary" size="sm" leadingIcon={Server} onClick={onReview}>
-          Review and connect servers
-        </Button>
-        <Button variant="outline" size="sm" onClick={onConnect}>
-          Open target servers
-        </Button>
-      </>
-    );
+    action = null;
   } else if (!approved) {
     hint = 'Servers are connected. Review the import report and approve the workflow.';
     action = (

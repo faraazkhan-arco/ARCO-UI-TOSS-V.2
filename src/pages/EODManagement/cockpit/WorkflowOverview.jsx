@@ -8,11 +8,11 @@ import {
   Info,
   Layers,
   ListOrdered,
-  Pause,
   Pencil,
   Play,
   Plus,
   Search,
+  SkipForward,
   Trash2,
   TrendingUp,
   X,
@@ -22,9 +22,8 @@ import { trend, niceTicks } from './rundashUtils';
 import { formatClockTime, formatDuration, secondsBetween } from '../scheduler/schedulerModel';
 
 import { OverviewSkeleton } from './OverviewSkeleton';
-import { StatusDistribution } from './StatusDistribution';
-import { TrendTip } from './TrendTip';
-import { RunRing } from './RunRing';
+import { JobTrendBarChart } from './JobTrendBarChart';
+import { RunRing, RunStatusPills } from './RunRing';
 import { runSummary } from './runStatusModel';
 import { jobBucket } from './cockpitUtils';
 import { JobStateBadge } from './JobStateBadge';
@@ -397,12 +396,12 @@ export function WorkflowOverview({
         </div>
 
         <div className="cr-kpi-tile">
-          <div className="cr-kpi-icon-box hold">
-            <Pause size={18} fill="currentColor" />
+          <div className="cr-kpi-icon-box skipped">
+            <SkipForward size={18} />
           </div>
           <div className="cr-kpi-text">
-            <span className="cr-kpi-label">On Hold</span>
-            <span className="cr-kpi-val">{counts.on_hold}</span>
+            <span className="cr-kpi-label">Skipped</span>
+            <span className="cr-kpi-val">{counts.skipped}</span>
           </div>
         </div>
 
@@ -427,122 +426,16 @@ export function WorkflowOverview({
               <h3 className="cr-card-title">Job Status Trend</h3>
             </div>
           </header>
-          <div className="cr-trend-chart-body">
-            {isReady || buckets.length === 0 ? (
-              <div
-                style={{
-                  height: '160px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--cr-text-muted)',
-                  gap: '8px',
-                }}
-              >
-                <CockpitIcon name="i-waiting" className="md" />
-                <span style={{ fontSize: '12.5px' }}>
-                  Workflow ready to run. Start execution to display real-time progress trend.
-                </span>
-              </div>
-            ) : (
-              <svg viewBox={`0 0 ${W} ${H}`} className="cr-trend-svg" preserveAspectRatio="none">
-                {yTicks.map((val) => {
-                  const y = P.t + ih - (val / topTick) * ih;
-                  return (
-                    <g key={val}>
-                      <line x1={P.l} y1={y} x2={W - P.r} y2={y} className="cr-grid-line" />
-                      <text x={P.l - 6} y={y + 3.5} className="cr-axis-label" textAnchor="end">
-                        {val}
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {buckets.map((b, i) => {
-                  const x = P.l + i * (bw + gap);
-                  const successH = Math.max(0, Math.min(ih, ((b.success || 0) / topTick) * ih));
-                  const failedH = Math.max(
-                    0,
-                    Math.min(ih - successH, ((b.failed || 0) / topTick) * ih),
-                  );
-                  const runningH = Math.max(
-                    0,
-                    Math.min(ih - successH - failedH, ((b.running || 0) / topTick) * ih),
-                  );
-
-                  const successY = Math.max(P.t, P.t + ih - successH);
-                  const failedY = Math.max(P.t, successY - failedH);
-                  const runningY = Math.max(P.t, failedY - runningH);
-
-                  return (
-                    <g key={i}>
-                      {b.success > 0 && (
-                        <rect
-                          x={x}
-                          y={successY}
-                          width={bw}
-                          height={successH}
-                          rx="1.5"
-                          className="cr-bar-success"
-                          onMouseEnter={(e) => showTip(i, 'success', e)}
-                          onMouseMove={(e) => showTip(i, 'success', e)}
-                          onMouseLeave={() => setHoverBar(null)}
-                        ></rect>
-                      )}
-                      {b.failed > 0 && (
-                        <rect
-                          x={x}
-                          y={failedY}
-                          width={bw}
-                          height={failedH}
-                          rx="1.5"
-                          className="cr-bar-failed"
-                          onMouseEnter={(e) => showTip(i, 'failed', e)}
-                          onMouseMove={(e) => showTip(i, 'failed', e)}
-                          onMouseLeave={() => setHoverBar(null)}
-                        ></rect>
-                      )}
-                      {b.running > 0 && (
-                        <rect
-                          x={x}
-                          y={runningY}
-                          width={bw}
-                          height={runningH}
-                          rx="1.5"
-                          className="cr-bar-running"
-                          onMouseEnter={(e) => showTip(i, 'running', e)}
-                          onMouseMove={(e) => showTip(i, 'running', e)}
-                          onMouseLeave={() => setHoverBar(null)}
-                        ></rect>
-                      )}
-                    </g>
-                  );
-                })}
-
-                {timeLabels.map((lbl, idx) => (
-                  <text
-                    key={idx}
-                    x={lbl.x}
-                    y={H - 4}
-                    className="cr-axis-label"
-                    textAnchor={lbl.anchor}
-                  >
-                    {lbl.text}
-                  </text>
-                ))}
-              </svg>
-            )}
-            {hoverBar && buckets[hoverBar.i] ? (
-              <TrendTip
-                bucket={buckets[hoverBar.i]}
-                kind={hoverBar.kind}
-                x={hoverBar.x}
-                y={hoverBar.y}
-                width={hoverBar.w}
-              />
-            ) : null}
-          </div>
+          <JobTrendBarChart
+            buckets={buckets}
+            isReady={isReady}
+            counts={counts}
+            yTicks={yTicks}
+            topTick={topTick}
+            timeLabels={timeLabels}
+            bw={bw}
+            gap={gap}
+          />
           <footer className="cr-trend-legend">
             <span className="cr-leg-item">
               <i className="cr-leg-dot done" /> Completed
@@ -610,13 +503,7 @@ export function WorkflowOverview({
               </div>
             </div>
           </div>
-          {/* {summary.outcome ? (
-            <div className={`cr-rs-outcome is-${summary.outcome.tone}`} role="status">
-              {summary.outcome.tone === 'failed' ? <X size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
-              <span>{summary.outcome.text}</span>
-            </div>
-          ) : null} */}
-          <StatusDistribution counts={runCounts} />
+          <RunStatusPills slices={summary.slices} />
         </section>
 
         {/* Panel 3: Workflow Execution Breakdown (Replacing Application Status with Meaningful Workflow Data) */}

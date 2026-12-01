@@ -2,9 +2,8 @@ const SEGMENTS = [
   ['done', 'Completed', 'done'],
   ['failed', 'Failed', 'failed'],
   ['running', 'Running', 'running'],
-  ['on_hold', 'On hold', 'hold'],
-  ['waiting', 'Waiting', 'waiting'],
   ['skipped', 'Skipped', 'skipped'],
+  ['waiting', 'Waiting', 'waiting'],
 ];
 
 /** How the jobs of the run are spread over the statuses: one stacked bar and a status legend. */
