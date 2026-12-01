@@ -6685,6 +6685,15 @@
   min-height: auto;
   gap: 12px;
 }
+/* Overview wrapper: same container as the Flow tab (canvas background, border, radius, shadow, 12px inner padding),
+   so the KPI cards and the cards below sit inside it and line up with the Flow tab's cards */
+.cr-cockpit .cr-overview-content.cr-overview-wrapper {
+  padding: 12px;
+  background-color: var(--cr-canvas-bg);
+  border: 1px solid var(--cr-border);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
 .cr-cockpit .cr-flow-container {
   flex: 1;
   min-height: 440px;

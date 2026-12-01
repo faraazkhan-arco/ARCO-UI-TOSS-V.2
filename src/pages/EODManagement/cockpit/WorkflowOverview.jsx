@@ -352,7 +352,7 @@ export function WorkflowOverview({
   }
 
   return (
-    <div className="cr-overview-content">
+    <div className="cr-overview-content cr-overview-wrapper">
       {/* ── KPI Summary Row (Matching Attached Image) ── */}
       <div className="cr-overview-kpi-row">
         <div className="cr-kpi-tile">
