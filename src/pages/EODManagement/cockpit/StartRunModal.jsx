@@ -282,14 +282,14 @@ export function StartRunModal({
                     {
                       value: RELATIVE,
                       title: 'Relative',
-                      text: 'Jobs keep their production spacing, shifted to start at the NPR start time.',
+                      text: '',
                       disabled: true,
                     },
                   ].map((m) => (
                     <label
                       key={m.value}
                       htmlFor={`wiz-mode-${m.value}`}
-                      aria-label={`${m.title}: ${m.text}`}
+                      aria-label={m.text ? `${m.title}: ${m.text}` : m.title}
                       className={`cr-wizard-mode${mode === m.value ? ' is-selected' : ''}${m.disabled ? ' is-disabled' : ''}`}
                     >
                       <input
@@ -303,7 +303,7 @@ export function StartRunModal({
                       />
                       <span>
                         <b>{m.title}</b>
-                        <span className="cr-form-hint">{m.text}</span>
+                        {m.text ? <span className="cr-form-hint">{m.text}</span> : null}
                       </span>
                     </label>
                   ))}
