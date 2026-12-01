@@ -210,6 +210,17 @@ test('ImportReportModal renders the compatibility breakdown and findings, and di
   assert.match(readyHtml, /No issues or unsupported constructs/);
   assert.doesNotMatch(readyHtml, /Per-Folder Counts|Supported Jobs/); // the report shows what the server says, not job and folder counts
   assert.doesNotMatch(readyHtml, /<button[^>]*disabled=""[^>]*>.*Approve( and Import)?<\/button>/);
+
+  const needsServerHtml = renderToStaticMarkup(
+    React.createElement(ImportReportModal, {
+      ...props,
+      filename: 'ok.xml',
+      report: importReportFromView({ meta: { filename: 'ok.xml' }, folders: serverView.folders, errors: [], warnings: [] }),
+      approveBlockedReason: 'Add a target server and map the NODEIDs before approving.',
+    }),
+  );
+  assert.match(needsServerHtml, /Add a target server and map the NODEIDs before approving\./);
+  assert.match(needsServerHtml, /<button[^>]*disabled=""[^>]*>.*Approve<\/button>/);
 });
 
 // ── 3. Permission gating on CockpitOverview & WorkflowOverview (S2-45) ──────

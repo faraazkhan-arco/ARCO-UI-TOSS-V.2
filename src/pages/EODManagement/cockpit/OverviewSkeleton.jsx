@@ -1,4 +1,4 @@
-import { Check, Circle, Gauge, GitFork, Layers, ListOrdered, Pause, Play, Plus, Search, TrendingUp, X } from 'lucide-react';
+import { Check, Circle, Gauge, GitFork, Layers, ListOrdered, Play, Plus, Search, SkipForward, TrendingUp, X } from 'lucide-react';
 import { Skeleton } from '@components/feedback/Skeleton/Skeleton';
 
 const KPIS = [
@@ -6,10 +6,10 @@ const KPIS = [
   ['completed', 'Completed', <Check key="i" size={18} />],
   ['failed', 'Failed', <X key="i" size={18} />],
   ['running', 'Running', <Play key="i" size={18} fill="currentColor" />],
-  ['hold', 'On Hold', <Pause key="i" size={18} fill="currentColor" />],
+  ['skipped', 'Skipped', <SkipForward key="i" size={18} />],
   ['waiting', 'Waiting', <Circle key="i" size={18} />],
 ];
-const FILTERS = ['All', 'Done', 'Failed', 'Running', 'On Hold', 'Waiting'];
+const FILTERS = ['All', 'Done', 'Failed', 'Running', 'Skipped', 'Waiting'];
 const CARDS = [
   ['Job Status Trend', <TrendingUp key="i" size={16} className="cr-card-icon-title" />],
   ['Run Status', <Gauge key="i" size={16} className="cr-card-icon-title" />],

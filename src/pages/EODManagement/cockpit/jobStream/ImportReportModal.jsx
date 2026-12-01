@@ -134,34 +134,36 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
             <CheckCircle2 size={16} aria-hidden="true" />
             <span>No issues or unsupported constructs detected. Ready for approval.</span>
           </div>
-        ) : (
-          <div className="jsv-findings-list">
-            {groups.map(([heading, list], gi) => (
-              <div className="jsv-findings-group" key={heading || 'all'}>
-                {heading ? (
-                  <h4 className="jsv-findings-group-title">
-                    {heading} ({list.length})
-                  </h4>
-                ) : null}
-                {/* the unsupported findings, then the target servers that fix most of them, then the warnings as their own cards */}
-                {list.filter((f) => f.severity === 'unsupported').map(renderFinding)}
-                {gi === 0 ? children : null}
-                {list.some((f) => f.severity !== 'unsupported') ? (
-                  <section className="jsv-report-section jsv-warnings-section" aria-label="Warnings">
-                    <h3 className="jsv-report-heading">
-                      <AlertTriangle size={15} aria-hidden="true" />
-                      <span>Warnings ({list.filter((f) => f.severity !== 'unsupported').length})</span>
-                    </h3>
-                    <div className="jsv-findings-list">{list.filter((f) => f.severity !== 'unsupported').map(renderFinding)}</div>
-                  </section>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        )}
+        ) : null}
       </section>
-      {/* with no findings there is no list to put them in */}
-      {findings.length === 0 ? children : null}
+      {(report.findings || []).length > 0 ? (
+        <div className="jsv-findings-list">
+          {groups.map(([heading, list], gi) => (
+            <div className="jsv-findings-group" key={heading || 'all'}>
+              {heading ? (
+                <h4 className="jsv-findings-group-title">
+                  {heading} ({list.length})
+                </h4>
+              ) : null}
+              {/* the unsupported findings, then the target servers that fix most of them, then the warnings as their own cards */}
+              {list.filter((f) => f.severity === 'unsupported').map(renderFinding)}
+              {gi === 0 ? children : null}
+              {list.some((f) => f.severity !== 'unsupported') ? (
+                <section className="jsv-report-section jsv-warnings-section" aria-label="Warnings">
+                  <h3 className="jsv-report-heading">
+                    <AlertTriangle size={15} aria-hidden="true" />
+                    <span>Warnings ({list.filter((f) => f.severity !== 'unsupported').length})</span>
+                  </h3>
+                  <div className="jsv-findings-list">{list.filter((f) => f.severity !== 'unsupported').map(renderFinding)}</div>
+                </section>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : (
+        /* with no findings there is no list to put them in */
+        children
+      )}
     </div>
   );
 }

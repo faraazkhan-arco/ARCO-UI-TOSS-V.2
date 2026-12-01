@@ -78,7 +78,7 @@ export function ScopeNavigator({
         )}
 
         {/* Server Slots Pill replacing Target XML */}
-        {serverCapacity?.display_label ? (
+        {/* {serverCapacity?.display_label ? (
           <span
             role={onOpenServersQueue ? 'button' : undefined}
             tabIndex={onOpenServersQueue ? 0 : undefined}
@@ -97,7 +97,8 @@ export function ScopeNavigator({
               fontSize: '12px',
               padding: '0 10px',
               borderRadius: '6px',
-              backgroundColor: waitingForSlot || serverCapacity.any_full ? 'rgba(217, 119, 6, 0.1)' : '#f8fafc',
+              backgroundColor:
+                waitingForSlot || serverCapacity.any_full ? 'rgba(217, 119, 6, 0.1)' : '#f8fafc',
               color: waitingForSlot || serverCapacity.any_full ? '#b45309' : '#475569',
               border: `1px solid ${waitingForSlot || serverCapacity.any_full ? 'rgba(217, 119, 6, 0.35)' : '#cbd5e1'}`,
               display: 'inline-flex',
@@ -140,7 +141,7 @@ export function ScopeNavigator({
               {serverCapacity.display_label}
             </span>
           </span>
-        ) : null}
+        ) : null} */}
 
         {/* Triggered by Pill (if run is active) */}
         {startedBy ? (
