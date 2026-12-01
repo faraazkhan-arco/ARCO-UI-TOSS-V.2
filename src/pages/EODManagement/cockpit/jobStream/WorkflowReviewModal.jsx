@@ -280,7 +280,7 @@ export function WorkflowReviewModal({
               >
                 <FolderTree size={14} aria-hidden="true" />
                 <span className="jsv-folder-name">All folders</span>
-                <em>{state.data.jobs.filter((j) => !j.isFolder).length}</em>
+                <em title="Folders in this workflow">{folders.length}</em>
               </button>
               {folders.map((f) => (
                 <button
@@ -294,7 +294,7 @@ export function WorkflowReviewModal({
                 >
                   <FolderOpen size={14} aria-hidden="true" />
                   <span className="jsv-folder-name">{f.name}</span>
-                  <em>{f.count}</em>
+                  <em title="Jobs in this folder">{f.count}</em>
                 </button>
               ))}
             </nav>
