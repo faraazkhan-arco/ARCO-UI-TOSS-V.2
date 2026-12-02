@@ -200,6 +200,16 @@ test('ImportReportModal renders the compatibility breakdown and findings, and di
   assert.match(blockedHtml, /RUN_AS_UNSUPPORTED/);
   assert.match(blockedHtml, /RUN_AS_JOB/);
   assert.match(blockedHtml, /<button[^>]*disabled=""[^>]*>.*Approve( and Import)?<\/button>/);
+  assert.match(blockedHtml, /Findings \(2\)/); // the two errors; the warning is not counted
+
+  const oneErrorHtml = renderToStaticMarkup(
+    React.createElement(ImportReportModal, {
+      ...props,
+      filename: 'eod.xml',
+      report: importReportFromView({ ...serverView, errors: [serverView.errors[0]] }),
+    }),
+  );
+  assert.match(oneErrorHtml, /Findings \(1\)/); // one error and one warning: the count is the one finding listed under it
 
   const readyHtml = renderToStaticMarkup(
     React.createElement(ImportReportModal, {
