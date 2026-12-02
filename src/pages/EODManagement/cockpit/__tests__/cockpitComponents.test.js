@@ -191,19 +191,17 @@ test('ImportReportModal renders the findings without a compatibility breakdown, 
       extraSection: React.createElement('section', { className: 'jsv-server-section' }, 'SERVERS-CARD'),
     }),
   );
-  // order: the unsupported findings, then the target servers card under them; warnings are not listed in the report
   const at = (re) => blockedHtml.search(re);
   assert.ok(at(/jsv-finding-card is-unsupported/) < at(/SERVERS-CARD/));
   assert.doesNotMatch(blockedHtml, /jsv-warnings-section/);
   assert.doesNotMatch(blockedHtml, /jsv-finding-card is-partial/);
-  // the findings and the target servers are one card: nothing closes the Findings section before the servers card
   assert.doesNotMatch(blockedHtml.slice(at(/Findings \(/), at(/SERVERS-CARD/)), /<\/section>/);
   assert.match(blockedHtml, /Import Report/);
   assert.doesNotMatch(blockedHtml, /Compatibility Breakdown|jsv-report-matrix/);
   assert.match(blockedHtml, /RUN_AS_UNSUPPORTED/);
   assert.match(blockedHtml, /RUN_AS_JOB/);
   assert.match(blockedHtml, /<button[^>]*disabled=""[^>]*>.*Approve( and Import)?<\/button>/);
-  assert.match(blockedHtml, /Findings \(2\)/); // the two errors; the warning is not counted
+  assert.match(blockedHtml, /Findings \(2\)/);
 
   const oneErrorHtml = renderToStaticMarkup(
     React.createElement(ImportReportModal, {
@@ -212,7 +210,7 @@ test('ImportReportModal renders the findings without a compatibility breakdown, 
       report: importReportFromView({ ...serverView, errors: [serverView.errors[0]] }),
     }),
   );
-  assert.match(oneErrorHtml, /Findings \(1\)/); // one error and one warning: the count is the one finding listed under it
+  assert.match(oneErrorHtml, /Findings \(1\)/);
 
   const readyHtml = renderToStaticMarkup(
     React.createElement(ImportReportModal, {
@@ -223,7 +221,6 @@ test('ImportReportModal renders the findings without a compatibility breakdown, 
   );
   assert.match(readyHtml, /No issues or unsupported constructs/);
 
-  // only a warning left: no Warnings section, nothing counted under Findings, and the report says it is ready
   const warningOnlyHtml = renderToStaticMarkup(
     React.createElement(ImportReportModal, {
       ...props,
@@ -267,7 +264,7 @@ test('ImportReportModal renders the findings without a compatibility breakdown, 
       approveError: 'The workflow changed since it was reviewed.',
     }),
   );
-  assert.match(approveFailedHtml, /role="alert"[^>]*>.*The workflow changed since it was reviewed\./); // inside the report, not a toast
+  assert.match(approveFailedHtml, /role="alert"[^>]*>.*The workflow changed since it was reviewed\./);
   assert.doesNotMatch(readyHtml, /role="alert"/);
   assert.match(needsServerHtml, /<button[^>]*disabled=""[^>]*>.*Approve<\/button>/);
 });

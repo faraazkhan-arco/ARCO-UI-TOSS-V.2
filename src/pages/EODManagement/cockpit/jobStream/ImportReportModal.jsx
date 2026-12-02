@@ -12,7 +12,6 @@ import { Button } from '@components/ui/Button/Button';
 import './jobStream.css';
 
 /**
- * Shared Import Report body: the findings, with the target servers card when one is passed.
  * Used by both ImportReportModal and Step 2 of WorkflowReviewModal.
  */
 export function ImportReportBody({
@@ -77,7 +76,7 @@ export function ImportReportBody({
           <p>{errorMessage}</p>
         </div>
       ) : null}
-      {/* Findings with affected jobs (C4); the target servers are part of the same card */}
+      {/* Findings with affected jobs (C4) */}
       <section
         className="jsv-report-section jsv-findings-section"
         aria-label="Findings and affected jobs"
@@ -101,7 +100,6 @@ export function ImportReportBody({
                     {heading} ({list.length})
                   </h4>
                 ) : null}
-                {/* the unsupported findings, then the target servers that fix most of them */}
                 {list.map(renderFinding)}
                 {gi === 0 ? children : null}
               </div>
@@ -118,7 +116,6 @@ export function ImportReportBody({
 
 /**
  * Post-upload Import Report modal (S2-41 / C4).
- * Shows the findings with their affected jobs. Approve is disabled while unsupported findings exist.
  */
 export function ImportReportModal({
   filename,

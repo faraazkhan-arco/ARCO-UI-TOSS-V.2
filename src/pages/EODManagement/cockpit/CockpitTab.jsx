@@ -93,7 +93,7 @@ export function CockpitTab({
   const [previewFile, setPreviewFile] = useState(null); // the XML being reviewed before it is imported
   const [revisitPreview, setRevisitPreview] = useState(false); // revisiting workflow preview from Import Report
   const [importReportState, setImportReportState] = useState(null); // post-upload import report (S2-41)
-  const [approveError, setApproveError] = useState(''); // why Approve failed, shown inside the import report
+  const [approveError, setApproveError] = useState('');
   useEffect(() => {
     if (!importReportState) setApproveError('');
   }, [importReportState]);
