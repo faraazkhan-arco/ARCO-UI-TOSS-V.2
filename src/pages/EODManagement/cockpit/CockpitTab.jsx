@@ -838,7 +838,7 @@ export function CockpitTab({
         toast.success(`${file.name} stored. Choose it in "Workflow file" to view and run it.`);
       }
       await Promise.all([wf.reload(true), def.reload(true), runsList.reload(true)]);
-      if (isNewEnvSetup && done.uploaded?.active !== false) {
+      if (done.uploaded?.active !== false) {
         setPendingImportReport(true);
       }
     }
