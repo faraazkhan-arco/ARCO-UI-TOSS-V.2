@@ -24,7 +24,7 @@ const TABLE_COLUMNS = ['Job', 'Schedule', 'Waits', 'Target', 'Command', 'Status'
  */
 export function OverviewSkeleton({ label = 'Loading overview', canEdit = false, onAddJob }) {
   return (
-    <div className="cr-overview-content" aria-busy="true" aria-label={label}>
+    <div className="cr-overview-content cr-overview-wrapper" aria-busy="true" aria-label={label}>
       <div className="cr-overview-kpi-row">
         {KPIS.map(([kind, text, icon]) => (
           <div className="cr-kpi-tile" key={kind}>

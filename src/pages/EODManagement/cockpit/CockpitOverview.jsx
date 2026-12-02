@@ -213,7 +213,7 @@ export function CockpitOverview({
   }
 
   return (
-    <div className="cr-overview-content">
+    <div className="cr-overview-content cr-overview-wrapper">
       {/* ── KPI Summary Row + Run All Now Button (Matching Image 1) ── */}
       <div className="cr-overview-kpi-row">
         <div className="cr-kpi-tile">

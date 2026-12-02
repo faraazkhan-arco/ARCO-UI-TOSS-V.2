@@ -757,7 +757,7 @@
 /* ── KPI Summary Row in Overview (Matching Image 1) ── */
 .cr-overview-kpi-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
   align-items: stretch;
   margin-bottom: 12px;
@@ -6685,6 +6685,15 @@
   min-height: auto;
   gap: 12px;
 }
+/* Overview wrapper: same container as the Flow tab (canvas background, border, radius, shadow, 12px inner padding),
+   so the KPI cards and the cards below sit inside it and line up with the Flow tab's cards */
+.cr-cockpit .cr-overview-content.cr-overview-wrapper {
+  padding: 12px;
+  background-color: var(--cr-canvas-bg);
+  border: 1px solid var(--cr-border);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
 .cr-cockpit .cr-flow-container {
   flex: 1;
   min-height: 440px;
@@ -6718,6 +6727,7 @@
 .cr-overview-kpi-row .cr-kpi-tile {
   --kpi: var(--c-primary);
   min-width: 0;
+  min-height: 64px;
   padding: 8px 12px;
   gap: 10px;
   border-radius: 10px;
@@ -6766,7 +6776,7 @@
   color: var(--kpi);
 }
 
-/* ── Flow tab summary cards (same look as the Overview KPI cards) ── */
+/* ── Flow tab summary cards (same size and look as the Overview KPI cards) ── */
 .cr-cockpit .cr-flow-container .cr-flow-stats-header {
   flex-shrink: 0;
   padding: 12px 12px 4px;
@@ -6774,8 +6784,9 @@
   border-bottom: 0;
 }
 .cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stats {
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: stretch;
 }
 .cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat {
   --kpi: var(--c-primary);
@@ -6783,12 +6794,12 @@
   align-items: center;
   justify-content: flex-start;
   text-align: left;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
-  min-height: 0;
-  padding: 12px 16px;
+  min-height: 64px;
+  padding: 8px 12px;
   border: 1px solid var(--border-primary);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--surface-primary);
   box-shadow: var(--shadow-sm);
 }
@@ -6812,9 +6823,9 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   color: var(--kpi);
   background-color: color-mix(in srgb, var(--kpi) 16%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kpi) 28%, transparent);
@@ -6827,7 +6838,7 @@
 }
 .cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat-label {
   order: -1;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -6838,7 +6849,7 @@
   color: var(--text-secondary);
 }
 .cr-cockpit .cr-flow-container .cr-flow-stats-header .eodw-stat-value {
-  font-size: 26px;
+  font-size: 20px;
   font-weight: 800;
   line-height: 1.05;
   margin-top: 2px;
@@ -7017,21 +7028,10 @@
 }
 
 /* Flow tab while the first-run setup strip is shown: the strip and the cards take height, so the graph area shrinks to what is left
-   (it is pannable and zoomable), the summary cards are a little more compact, and the container ends above the bottom edge */
+   (it is pannable and zoomable), and the container ends above the bottom edge */
 .cr-cockpit:has(.cr-setup) .cr-rf-wrap,
 .cr-cockpit:has(.cr-setup) .cr-rf-wrap .jsv-flow {
   min-height: 160px;
-}
-.cr-cockpit:has(.cr-setup) .cr-flow-container .cr-flow-stats-header .eodw-stat {
-  padding: 8px 14px;
-}
-.cr-cockpit:has(.cr-setup) .cr-flow-container .cr-flow-stats-header .eodw-stat-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-}
-.cr-cockpit:has(.cr-setup) .cr-flow-container .cr-flow-stats-header .eodw-stat-value {
-  font-size: 22px;
 }
 .eod-body:has(.cr-setup):has(.cr-flow-container) {
   padding-bottom: 16px;
@@ -7714,9 +7714,6 @@
 
 /* ── Responsive layout for Cockpit Overview (KPI tiles, middle summary cards, Run Status) ── */
 @media (max-width: 1280px) {
-  .cr-overview-kpi-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .cr-overview-middle-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: auto;
@@ -7739,11 +7736,6 @@
   }
   .cr-overview-middle-grid .cr-rs-meta-list {
     width: 100%;
-  }
-}
-@media (max-width: 640px) {
-  .cr-overview-kpi-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .cr-trend-tip {
