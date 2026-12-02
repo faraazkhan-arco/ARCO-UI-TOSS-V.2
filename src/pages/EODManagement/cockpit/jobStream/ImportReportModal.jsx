@@ -54,7 +54,7 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
   );
 
   // findings the server marks as environment problems are listed apart from the ones to fix in the XML
-  const findings = report.findings || [];
+  const findings = (report.findings || []).filter((f) => f.severity === 'unsupported');
   const hasEnvironment = findings.some((f) => f.fixIn === 'environment');
   const groups = hasEnvironment
     ? [
@@ -127,16 +127,16 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
       <section className="jsv-report-section" aria-label="Findings and affected jobs">
         <h3 className="jsv-report-heading">
           <ShieldAlert size={15} aria-hidden="true" />
-          <span>Findings ({report.findings?.length ?? 0})</span>
+          <span>Findings ({findings.length})</span>
         </h3>
-        {(report.findings || []).length === 0 ? (
+        {findings.length === 0 ? (
           <div className="jsv-report-clean">
             <CheckCircle2 size={16} aria-hidden="true" />
             <span>No issues or unsupported constructs detected. Ready for approval.</span>
           </div>
         ) : null}
       </section>
-      {(report.findings || []).length > 0 ? (
+      {findings.length > 0 ? (
         <div className="jsv-findings-list">
           {groups.map(([heading, list], gi) => (
             <div className="jsv-findings-group" key={heading || 'all'}>
@@ -145,18 +145,9 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
                   {heading} ({list.length})
                 </h4>
               ) : null}
-              {/* the unsupported findings, then the target servers that fix most of them, then the warnings as their own cards */}
-              {list.filter((f) => f.severity === 'unsupported').map(renderFinding)}
+              {/* the unsupported findings, then the target servers that fix most of them */}
+              {list.map(renderFinding)}
               {gi === 0 ? children : null}
-              {list.some((f) => f.severity !== 'unsupported') ? (
-                <section className="jsv-report-section jsv-warnings-section" aria-label="Warnings">
-                  <h3 className="jsv-report-heading">
-                    <AlertTriangle size={15} aria-hidden="true" />
-                    <span>Warnings ({list.filter((f) => f.severity !== 'unsupported').length})</span>
-                  </h3>
-                  <div className="jsv-findings-list">{list.filter((f) => f.severity !== 'unsupported').map(renderFinding)}</div>
-                </section>
-              ) : null}
             </div>
           ))}
         </div>
