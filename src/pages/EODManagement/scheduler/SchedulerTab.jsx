@@ -136,22 +136,6 @@ export function SchedulerTab({ initialSection } = {}) {
   const knownRunIdsRef = useRef(new Set());
   const initialRunsLoadedRef = useRef(false);
 
-  // Check if the selected environment has workflow files and at least one target server
-  const envWorkflow = useResource(
-    () => (env ? svc.getWorkflow(env).catch(() => null) : Promise.resolve(null)),
-    [env],
-  );
-  const envTargets = useResource(
-    () => (env ? svc.listTargets(env).catch(() => []) : Promise.resolve([])),
-    [env],
-  );
-  const envHasFiles = Boolean(
-    envWorkflow.data?.loaded || (envWorkflow.data?.files || []).length > 0,
-  );
-  // listTargets answers { targets, mappings, ... } (the failure fallback above is a plain array): read the list from either
-  const envTargetList = Array.isArray(envTargets.data) ? envTargets.data : (envTargets.data?.targets ?? []);
-  const envHasTarget = envTargetList.length > 0;
-  const scheduleReady = envHasFiles && envHasTarget;
 
   // Monitor environment runs to auto-switch to Control Run Cockpit whenever any run triggers
   const envRuns = useResource(
@@ -403,22 +387,7 @@ export function SchedulerTab({ initialSection } = {}) {
                     onNavigateSection={setSection}
                   />
                 ) : null}
-                {section === 'schedule' ? (
-                  !envWorkflow.loading && !envTargets.loading && !scheduleReady ? (
-                    <div className="eodsch-empty">
-                      <strong>Schedule is not available yet.</strong>
-                      <p className="eodsch-muted">
-                        {!envHasFiles && !envHasTarget
-                          ? 'Upload a workflow XML file in Control Run Cockpit and configure a Target Server for this environment first.'
-                          : !envHasFiles
-                            ? 'Upload a workflow XML file in Control Run Cockpit before creating schedules.'
-                            : 'Add and connect a Target Server for this environment before creating schedules.'}
-                      </p>
-                    </div>
-                  ) : (
-                    <SchedulesNewSection selectedEnv={env} />
-                  )
-                ) : null}
+                {section === 'schedule' ? <SchedulesNewSection key={env} selectedEnv={env} /> : null}
                 {section === 'targets' ? (
                   <EnvironmentPanel
                     env={env}

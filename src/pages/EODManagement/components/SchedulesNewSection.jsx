@@ -709,18 +709,13 @@ export function SchedulesNewSection({ selectedEnv }) {
 
           {!isLoading && byProfile.length === 0 ? (
             <EmptyState
+              className="eodp-empty-state"
               icon={Calendar}
               title={
                 selectedProfile === 'all'
                   ? 'No schedules yet'
                   : `No ${allProfiles.find((p) => p.id === selectedProfile)?.label || ''} schedules yet`
               }
-              description={
-                selectedProfile === 'all'
-                  ? `Nothing is scheduled in ${selectedEnv}. Add a schedule for a workflow or a job.`
-                  : `There are no schedules in this profile for ${selectedEnv}.`
-              }
-              action={addButton}
             />
           ) : (
             <div className="eod-schedules-container">
