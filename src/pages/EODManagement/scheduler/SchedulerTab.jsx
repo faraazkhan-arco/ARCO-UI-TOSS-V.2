@@ -7,7 +7,7 @@ import Select from '@components/forms/Select/Select';
 import { useAuth } from '@hooks/useAuth';
 import { useToast } from '@hooks/useToast';
 import { eodSchedulerService as svc, errorText } from '@services/eodSchedulerService';
-import { engineNotice, isEnvironmentCode } from './schedulerModel';
+import { engineNotice, environmentLabel, isEnvironmentCode } from './schedulerModel';
 import { usePolling, useResource } from './useResource';
 import { RunsPanel } from './components/RunsPanel';
 import { EnvironmentPanel } from './components/EnvironmentPanel';
@@ -247,8 +247,8 @@ export function SchedulerTab({ initialSection } = {}) {
   const create = async () => {
     setBusy(true);
     try {
-      // creating.code is already trimmed in the input's onChange
-      const made = await svc.createEnvironment(creating.code, creating.name.trim());
+      // creating.code is already trimmed in the input's onChange. No separate name is sent: the server uses the code as the name.
+      const made = await svc.createEnvironment(creating.code);
       toast.success(`Environment ${made.code} created.`);
       setCreating(null);
       await envs.reload(true);
@@ -329,7 +329,7 @@ export function SchedulerTab({ initialSection } = {}) {
                 placeholder="Select environment…"
                 options={list.map((e) => ({
                   value: e.code,
-                  label: `${e.code} — ${e.name}${e.enabled ? '' : ' (disabled)'}`,
+                  label: environmentLabel(e),
                 }))}
               />
             </div>
@@ -348,7 +348,7 @@ export function SchedulerTab({ initialSection } = {}) {
                 size="sm"
                 variant="outline"
                 leadingIcon={Plus}
-                onClick={() => setCreating({ code: '', name: '' })}
+                onClick={() => setCreating({ code: '' })}
               >
                 New Environment
               </Button>
@@ -456,7 +456,7 @@ export function SchedulerTab({ initialSection } = {}) {
                 <Button
                   onClick={create}
                   isLoading={busy}
-                  disabled={!creating?.code || !creating?.name.trim() || Boolean(codeProblem)}
+                  disabled={!creating?.code || Boolean(codeProblem)}
                 >
                   Create
                 </Button>
@@ -466,7 +466,7 @@ export function SchedulerTab({ initialSection } = {}) {
             {creating ? (
               <div className="eodsch-form">
                 <label className="eodsch-field">
-                  Code (also the queue name, cannot be changed)
+                  Name
                   <input
                     type="text"
                     value={creating.code}
@@ -475,16 +475,6 @@ export function SchedulerTab({ initialSection } = {}) {
                     placeholder="UAT"
                   />
                   {codeProblem ? <small className="eodsch-bad">{codeProblem}</small> : null}
-                </label>
-                <label className="eodsch-field">
-                  Name
-                  <input
-                    type="text"
-                    value={creating.name}
-                    maxLength={255}
-                    onChange={(e) => setCreating({ ...creating, name: e.target.value })}
-                    placeholder="User acceptance testing"
-                  />
                 </label>
               </div>
             ) : null}

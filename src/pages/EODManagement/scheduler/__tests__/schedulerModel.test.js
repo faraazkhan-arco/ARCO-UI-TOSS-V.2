@@ -9,6 +9,7 @@ import {
   filterJobs,
   formatDuration,
   formatRunOptionTime,
+  environmentLabel,
   graphBounds,
   groupMessages,
   isEnvironmentCode,
@@ -417,4 +418,14 @@ test('node labels use the words of the Play feature: Pending, Running, Success, 
     e: 'Failed',
     f: 'Skipped',
   });
+});
+
+test('environmentLabel shows the name only when it adds something to the code', () => {
+  assert.equal(environmentLabel({ code: 'UAT', name: 'UAT', enabled: true }), 'UAT');
+  assert.equal(environmentLabel({ code: 'uat', name: ' UAT ', enabled: true }), 'uat');
+  assert.equal(environmentLabel({ code: 'UAT01', name: '', enabled: true }), 'UAT01');
+  assert.equal(environmentLabel({ code: 'UAT01', name: null }), 'UAT01');
+  assert.equal(environmentLabel({ code: 'UAT01', name: 'User acceptance testing', enabled: true }), 'UAT01 — User acceptance testing');
+  assert.equal(environmentLabel({ code: 'SIT', name: 'SIT', enabled: false }), 'SIT (disabled)');
+  assert.equal(environmentLabel(null), '');
 });
