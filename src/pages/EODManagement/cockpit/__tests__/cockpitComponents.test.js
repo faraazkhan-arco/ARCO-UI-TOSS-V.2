@@ -179,7 +179,7 @@ test('the import report is built from the server review: errors block, warnings 
   assert.equal(clean.counts.supported, 4);
 });
 
-test('ImportReportModal renders the compatibility breakdown and findings, and disables Approve when the server reports errors', { skip: skipXml }, async () => {
+test('ImportReportModal renders the findings without a compatibility breakdown, and disables Approve when the server reports errors', { skip: skipXml }, async () => {
   const { ImportReportModal } = await loadComponent('jobStream/ImportReportModal.jsx');
   const props = { canApprove: true, isApproved: false, disablePortal: true, onApprove: () => {}, onClose: () => {} };
 
@@ -191,14 +191,26 @@ test('ImportReportModal renders the compatibility breakdown and findings, and di
       extraSection: React.createElement('section', { className: 'jsv-server-section' }, 'SERVERS-CARD'),
     }),
   );
-  // order: the unsupported findings, the target servers card under them, then the warnings as their own card
   const at = (re) => blockedHtml.search(re);
   assert.ok(at(/jsv-finding-card is-unsupported/) < at(/SERVERS-CARD/));
-  assert.ok(at(/SERVERS-CARD/) < at(/jsv-finding-card is-partial/));
+  assert.doesNotMatch(blockedHtml, /jsv-warnings-section/);
+  assert.doesNotMatch(blockedHtml, /jsv-finding-card is-partial/);
+  assert.doesNotMatch(blockedHtml.slice(at(/Findings \(/), at(/SERVERS-CARD/)), /<\/section>/);
   assert.match(blockedHtml, /Import Report/);
+  assert.doesNotMatch(blockedHtml, /Compatibility Breakdown|jsv-report-matrix/);
   assert.match(blockedHtml, /RUN_AS_UNSUPPORTED/);
   assert.match(blockedHtml, /RUN_AS_JOB/);
   assert.match(blockedHtml, /<button[^>]*disabled=""[^>]*>.*Approve( and Import)?<\/button>/);
+  assert.match(blockedHtml, /Findings \(2\)/);
+
+  const oneErrorHtml = renderToStaticMarkup(
+    React.createElement(ImportReportModal, {
+      ...props,
+      filename: 'eod.xml',
+      report: importReportFromView({ ...serverView, errors: [serverView.errors[0]] }),
+    }),
+  );
+  assert.match(oneErrorHtml, /Findings \(1\)/);
 
   const readyHtml = renderToStaticMarkup(
     React.createElement(ImportReportModal, {
@@ -208,6 +220,29 @@ test('ImportReportModal renders the compatibility breakdown and findings, and di
     }),
   );
   assert.match(readyHtml, /No issues or unsupported constructs/);
+
+  const warningOnlyHtml = renderToStaticMarkup(
+    React.createElement(ImportReportModal, {
+      ...props,
+      filename: 'ok.xml',
+      report: importReportFromView({ ...serverView, errors: [] }),
+    }),
+  );
+  assert.match(warningOnlyHtml, /Findings \(0\)/);
+  assert.match(warningOnlyHtml, /No issues or unsupported constructs/);
+  assert.doesNotMatch(warningOnlyHtml, /Warnings \(|jsv-warnings-section|jsv-finding-card is-partial/);
+  const readyWithServersHtml = renderToStaticMarkup(
+    React.createElement(ImportReportModal, {
+      ...props,
+      filename: 'ok.xml',
+      report: importReportFromView({ meta: { filename: 'ok.xml' }, folders: serverView.folders, errors: [], warnings: [] }),
+      extraSection: React.createElement('section', { className: 'jsv-server-section' }, 'SERVERS-CARD'),
+    }),
+  );
+  assert.doesNotMatch(
+    readyWithServersHtml.slice(readyWithServersHtml.search(/Findings \(/), readyWithServersHtml.search(/SERVERS-CARD/)),
+    /<\/section>/,
+  );
   assert.doesNotMatch(readyHtml, /Per-Folder Counts|Supported Jobs/); // the report shows what the server says, not job and folder counts
   assert.doesNotMatch(readyHtml, /<button[^>]*disabled=""[^>]*>.*Approve( and Import)?<\/button>/);
 
@@ -220,7 +255,53 @@ test('ImportReportModal renders the compatibility breakdown and findings, and di
     }),
   );
   assert.match(needsServerHtml, /Add a target server and map the NODEIDs before approving\./);
+
+  const approveFailedHtml = renderToStaticMarkup(
+    React.createElement(ImportReportModal, {
+      ...props,
+      filename: 'ok.xml',
+      report: importReportFromView({ meta: { filename: 'ok.xml' }, folders: serverView.folders, errors: [], warnings: [] }),
+      approveError: 'The workflow changed since it was reviewed.',
+    }),
+  );
+  assert.match(approveFailedHtml, /role="alert"[^>]*>.*The workflow changed since it was reviewed\./);
+  assert.doesNotMatch(readyHtml, /role="alert"/);
   assert.match(needsServerHtml, /<button[^>]*disabled=""[^>]*>.*Approve<\/button>/);
+});
+
+test('an unmapped NODEID finding offers a button to the Target Servers, right after its affected jobs', { skip: skipXml }, async () => {
+  const { ImportReportModal } = await loadComponent('jobStream/ImportReportModal.jsx');
+  const view = {
+    meta: { filename: 'eod.xml' },
+    folders: [{ folder: 'EOD', jobs: [{ name: 'PREP_DIRS' }, { name: 'RECONCILE' }] }],
+    errors: [
+      "EOD/PREP_DIRS: cannot be dispatched (UNMAPPED_NODEID): NODEID 'ARCO_LINUX_01' is not mapped to a target server",
+      "EOD/RECONCILE: cannot be dispatched (UNMAPPED_NODEID): NODEID 'ARCO_LINUX_01' is not mapped to a target server",
+    ],
+    warnings: [],
+  };
+  const report = importReportFromView(view);
+  const unmapped = report.findings.find((f) => f.code === 'UNMAPPED_NODEID');
+  assert.equal(unmapped.action, 'targets');
+  assert.equal(unmapped.fixIn, 'environment');
+  assert.deepEqual(unmapped.affectedJobs, ['PREP_DIRS', 'RECONCILE']);
+
+  const html = renderToStaticMarkup(
+    React.createElement(ImportReportModal, {
+      canApprove: true,
+      isApproved: false,
+      disablePortal: true,
+      onApprove: () => {},
+      onClose: () => {},
+      onFindingAction: () => {},
+      filename: 'eod.xml',
+      report,
+    }),
+  );
+  assert.match(html, /Go to Target Servers/);
+  assert.ok(html.search(/Affected jobs/) < html.search(/Go to Target Servers/));
+  assert.match(html, /Blocked by 1 environment issue\./);
+  assert.doesNotMatch(html, /0 XML issues/);
 });
 
 // ── 3. Permission gating on CockpitOverview & WorkflowOverview (S2-45) ──────

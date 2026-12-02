@@ -93,6 +93,10 @@ export function CockpitTab({
   const [previewFile, setPreviewFile] = useState(null); // the XML being reviewed before it is imported
   const [revisitPreview, setRevisitPreview] = useState(false); // revisiting workflow preview from Import Report
   const [importReportState, setImportReportState] = useState(null); // post-upload import report (S2-41)
+  const [approveError, setApproveError] = useState('');
+  useEffect(() => {
+    if (!importReportState) setApproveError('');
+  }, [importReportState]);
   const [pendingImportReport, setPendingImportReport] = useState(false); // open Import Report modal after Upload & Validate
   const lastActiveRunIdRef = useRef(null);
   const lastFocusedRunIdRef = useRef(null);
@@ -765,14 +769,15 @@ export function CockpitTab({
   }, [selectedJobName, view, def.data, run?.jobs, allCockpitJobs]);
 
   // Actions
-  const guarded = async (fn, okMsg) => {
+  const guarded = async (fn, okMsg, onError) => {
     setBusy(true);
     try {
       const res = await fn();
       if (okMsg) toast.success(okMsg);
       return res;
     } catch (err) {
-      toast.error(errorText(err));
+      if (onError) onError(errorText(err));
+      else toast.error(errorText(err));
       return null;
     } finally {
       setBusy(false);
@@ -833,7 +838,7 @@ export function CockpitTab({
         toast.success(`${file.name} stored. Choose it in "Workflow file" to view and run it.`);
       }
       await Promise.all([wf.reload(true), def.reload(true), runsList.reload(true)]);
-      if (isNewEnvSetup && done.uploaded?.active !== false) {
+      if (done.uploaded?.active !== false) {
         setPendingImportReport(true);
       }
     }
@@ -918,9 +923,11 @@ export function CockpitTab({
 
   const handleApprove = async () => {
     if (!view?.approval?.digest) return false;
+    setApproveError('');
     const done = await guarded(
       () => svc.approve(env, view.approval.digest),
       'Approved. Batch is now permitted to execute.',
+      setApproveError,
     );
     if (done) {
       setReviewed(false);
@@ -1898,6 +1905,7 @@ export function CockpitTab({
           canApprove={canApprove}
           isApproved={Boolean(view?.approved)}
           onApprove={handleApprove}
+          approveError={approveError}
           onBackToPreview={() => {
             setImportReportState(null);
             setRevisitPreview(true);

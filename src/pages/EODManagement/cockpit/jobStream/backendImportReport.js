@@ -19,6 +19,12 @@ const KNOWN = {
     action: 'settings',
     actionLabel: 'Open Settings',
   },
+  UNMAPPED_NODEID: {
+    fixIn: 'environment',
+    hint: 'Add a target server in Target Servers and map this NODEID to it, then open this report again.',
+    action: 'targets',
+    actionLabel: 'Go to Target Servers',
+  },
 };
 
 /** "FOLDER/JOB: message" -> { job: 'JOB', what: 'message' }; anything else is one message with no job. */

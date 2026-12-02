@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AlertOctagon,
-  AlertTriangle,
   CheckCircle2,
   FileCheck2,
   Loader2,
@@ -14,10 +12,14 @@ import { Button } from '@components/ui/Button/Button';
 import './jobStream.css';
 
 /**
- * Shared Import Report body (KPI summary, Per-Folder Counts, Compatibility Breakdown, Findings).
  * Used by both ImportReportModal and Step 2 of WorkflowReviewModal.
  */
-export function ImportReportBody({ report, children = null, onFindingAction = null }) {
+export function ImportReportBody({
+  report,
+  children = null,
+  onFindingAction = null,
+  errorMessage = '',
+}) {
   if (!report) return null;
 
   const renderFinding = (finding) => (
@@ -30,16 +32,6 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
         <code>{finding.code}</code>
       </div>
       <p>{finding.description}</p>
-      {finding.hint ? (
-        <div className="jsv-finding-fix">
-          <span className="jsv-finding-hint">How to fix: {finding.hint}</span>
-          {finding.action && onFindingAction ? (
-            <Button variant="outline" size="sm" onClick={() => onFindingAction(finding.action)}>
-              {finding.actionLabel || 'Open'}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
       {finding.affectedJobs?.length > 0 && (
         <div className="jsv-affected-jobs">
           <span>Affected jobs ({finding.affectedJobs.length}):</span>
@@ -50,11 +42,21 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
           </div>
         </div>
       )}
+      {finding.hint ? (
+        <div className="jsv-finding-fix">
+          <span className="jsv-finding-hint">How to fix: {finding.hint}</span>
+          {finding.action && onFindingAction ? (
+            <Button variant="outline" size="sm" onClick={() => onFindingAction(finding.action)}>
+              {finding.actionLabel || 'Open'}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 
   // findings the server marks as environment problems are listed apart from the ones to fix in the XML
-  const findings = report.findings || [];
+  const findings = (report.findings || []).filter((f) => f.severity === 'unsupported');
   const hasEnvironment = findings.some((f) => f.fixIn === 'environment');
   const groups = hasEnvironment
     ? [
@@ -65,113 +67,55 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
 
   return (
     <div className="jsv-report-body">
-      {/* Supported / Partial / Unsupported capability lists */}
-      <section className="jsv-report-section" aria-label="Compatibility summary">
-        <h3 className="jsv-report-heading">Compatibility Breakdown</h3>
-        <div className="jsv-report-matrix">
-          <div className="jsv-matrix-col is-supported">
-            <h4>
-              <CheckCircle2 size={14} aria-hidden="true" /> Supported
-            </h4>
-            <ul>
-              {(report.supportMatrix?.supported || []).length > 0 ? (
-                report.supportMatrix.supported.map((item) => (
-                  <li key={item.label}>
-                    <span>{item.label}</span>
-                    <em>{item.count}</em>
-                  </li>
-                ))
-              ) : (
-                <li className="jsv-empty">None</li>
-              )}
-            </ul>
+      {errorMessage ? (
+        <div className="jsv-finding-card is-unsupported" role="alert">
+          <div className="jsv-finding-head">
+            <span className="jsv-finding-sev is-unsupported">Error</span>
+            <strong>Could not approve the workflow</strong>
           </div>
-          <div className="jsv-matrix-col is-partial">
-            <h4>
-              <AlertTriangle size={14} aria-hidden="true" /> Partial
-            </h4>
-            <ul>
-              {(report.supportMatrix?.partial || []).length > 0 ? (
-                report.supportMatrix.partial.map((item) => (
-                  <li key={item.code || item.label}>
-                    <span>{item.label}</span>
-                    <em>{item.count}</em>
-                  </li>
-                ))
-              ) : (
-                <li className="jsv-empty">None</li>
-              )}
-            </ul>
-          </div>
-          <div className="jsv-matrix-col is-unsupported">
-            <h4>
-              <AlertOctagon size={14} aria-hidden="true" /> Unsupported
-            </h4>
-            <ul>
-              {(report.supportMatrix?.unsupported || []).length > 0 ? (
-                report.supportMatrix.unsupported.map((item) => (
-                  <li key={item.code || item.label}>
-                    <span>{item.label}</span>
-                    <em>{item.count}</em>
-                  </li>
-                ))
-              ) : (
-                <li className="jsv-empty">None</li>
-              )}
-            </ul>
-          </div>
+          <p>{errorMessage}</p>
         </div>
-      </section>
-
+      ) : null}
       {/* Findings with affected jobs (C4) */}
-      <section className="jsv-report-section" aria-label="Findings and affected jobs">
+      <section
+        className="jsv-report-section jsv-findings-section"
+        aria-label="Findings and affected jobs"
+      >
         <h3 className="jsv-report-heading">
           <ShieldAlert size={15} aria-hidden="true" />
-          <span>Findings ({report.findings?.length ?? 0})</span>
+          <span>Findings ({findings.length})</span>
         </h3>
-        {(report.findings || []).length === 0 ? (
+        {findings.length === 0 ? (
           <div className="jsv-report-clean">
             <CheckCircle2 size={16} aria-hidden="true" />
             <span>No issues or unsupported constructs detected. Ready for approval.</span>
           </div>
         ) : null}
+        {findings.length > 0 ? (
+          <div className="jsv-findings-list">
+            {groups.map(([heading, list], gi) => (
+              <div className="jsv-findings-group" key={heading || 'all'}>
+                {heading ? (
+                  <h4 className="jsv-findings-group-title">
+                    {heading} ({list.length})
+                  </h4>
+                ) : null}
+                {list.map(renderFinding)}
+                {gi === 0 ? children : null}
+              </div>
+            ))}
+          </div>
+        ) : (
+          /* with no findings there is no list to put them in */
+          children
+        )}
       </section>
-      {(report.findings || []).length > 0 ? (
-        <div className="jsv-findings-list">
-          {groups.map(([heading, list], gi) => (
-            <div className="jsv-findings-group" key={heading || 'all'}>
-              {heading ? (
-                <h4 className="jsv-findings-group-title">
-                  {heading} ({list.length})
-                </h4>
-              ) : null}
-              {/* the unsupported findings, then the target servers that fix most of them, then the warnings as their own cards */}
-              {list.filter((f) => f.severity === 'unsupported').map(renderFinding)}
-              {gi === 0 ? children : null}
-              {list.some((f) => f.severity !== 'unsupported') ? (
-                <section className="jsv-report-section jsv-warnings-section" aria-label="Warnings">
-                  <h3 className="jsv-report-heading">
-                    <AlertTriangle size={15} aria-hidden="true" />
-                    <span>Warnings ({list.filter((f) => f.severity !== 'unsupported').length})</span>
-                  </h3>
-                  <div className="jsv-findings-list">{list.filter((f) => f.severity !== 'unsupported').map(renderFinding)}</div>
-                </section>
-              ) : null}
-            </div>
-          ))}
-        </div>
-      ) : (
-        /* with no findings there is no list to put them in */
-        children
-      )}
     </div>
   );
 }
 
 /**
  * Post-upload Import Report modal (S2-41 / C4).
- * Shows per-folder counts, supported/partial/unsupported capability lists,
- * and findings with affected jobs. Approve is disabled while unsupported findings exist.
  */
 export function ImportReportModal({
   filename,
@@ -185,6 +129,7 @@ export function ImportReportModal({
   extraSection = null,
   onFindingAction = null,
   approveBlockedReason = '',
+  approveError = '',
 }) {
   const [approving, setApproving] = useState(false);
   const dialogRef = useRef(null);
@@ -267,7 +212,11 @@ export function ImportReportModal({
           </div>
         </header>
 
-        <ImportReportBody report={report} onFindingAction={onFindingAction}>
+        <ImportReportBody
+          report={report}
+          onFindingAction={onFindingAction}
+          errorMessage={approveError}
+        >
           {extraSection}
         </ImportReportBody>
 
@@ -280,6 +229,8 @@ export function ImportReportModal({
                   const env = blockers.filter((f) => f.fixIn === 'environment').length;
                   const xml = blockers.length - env;
                   if (!env) return 'Resolve unsupported findings in the Control-M XML before approving.';
+                  if (!xml)
+                    return `Blocked by ${env} environment issue${env === 1 ? '' : 's'}. Fix ${env === 1 ? 'it' : 'them'} in the environment before approving.`;
                   return `Blocked by ${xml} XML issue${xml === 1 ? '' : 's'} and ${env} environment issue${env === 1 ? '' : 's'}.`;
                 })()}
               </span>
