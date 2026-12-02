@@ -17,7 +17,12 @@ import './jobStream.css';
  * Shared Import Report body (KPI summary, Per-Folder Counts, Compatibility Breakdown, Findings).
  * Used by both ImportReportModal and Step 2 of WorkflowReviewModal.
  */
-export function ImportReportBody({ report, children = null, onFindingAction = null }) {
+export function ImportReportBody({
+  report,
+  children = null,
+  onFindingAction = null,
+  errorMessage = '',
+}) {
   if (!report) return null;
 
   const renderFinding = (finding) => (
@@ -65,6 +70,15 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
 
   return (
     <div className="jsv-report-body">
+      {errorMessage ? (
+        <div className="jsv-finding-card is-unsupported" role="alert">
+          <div className="jsv-finding-head">
+            <span className="jsv-finding-sev is-unsupported">Error</span>
+            <strong>Could not approve the workflow</strong>
+          </div>
+          <p>{errorMessage}</p>
+        </div>
+      ) : null}
       {/* Supported / Partial / Unsupported capability lists */}
       <section className="jsv-report-section" aria-label="Compatibility summary">
         <h3 className="jsv-report-heading">Compatibility Breakdown</h3>
@@ -179,6 +193,7 @@ export function ImportReportModal({
   extraSection = null,
   onFindingAction = null,
   approveBlockedReason = '',
+  approveError = '',
 }) {
   const [approving, setApproving] = useState(false);
   const dialogRef = useRef(null);
@@ -261,7 +276,11 @@ export function ImportReportModal({
           </div>
         </header>
 
-        <ImportReportBody report={report} onFindingAction={onFindingAction}>
+        <ImportReportBody
+          report={report}
+          onFindingAction={onFindingAction}
+          errorMessage={approveError}
+        >
           {extraSection}
         </ImportReportBody>
 

@@ -257,6 +257,17 @@ test('ImportReportModal renders the compatibility breakdown and findings, and di
     }),
   );
   assert.match(needsServerHtml, /Add a target server and map the NODEIDs before approving\./);
+
+  const approveFailedHtml = renderToStaticMarkup(
+    React.createElement(ImportReportModal, {
+      ...props,
+      filename: 'ok.xml',
+      report: importReportFromView({ meta: { filename: 'ok.xml' }, folders: serverView.folders, errors: [], warnings: [] }),
+      approveError: 'The workflow changed since it was reviewed.',
+    }),
+  );
+  assert.match(approveFailedHtml, /role="alert"[^>]*>.*The workflow changed since it was reviewed\./); // inside the report, not a toast
+  assert.doesNotMatch(readyHtml, /role="alert"/);
   assert.match(needsServerHtml, /<button[^>]*disabled=""[^>]*>.*Approve<\/button>/);
 });
 
