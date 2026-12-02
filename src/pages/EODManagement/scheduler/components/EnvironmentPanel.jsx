@@ -177,11 +177,9 @@ export function EnvironmentPanel({ env, onReturnToSchedule, onReturnToCockpit })
             ariaLabel="Run commands over SSH"
           />
         </div>
-        <small className="eodsch-muted">
-          {list.length === 0
-            ? 'Switches on by itself as soon as a target server is added.'
-            : 'On by default once a target server is added. Jobs are dispatched to the servers over SSH.'}
-        </small>
+        {list.length === 0 ? (
+          <small className="eodsch-muted">Switches on by itself as soon as a target server is added.</small>
+        ) : null}
       </div>
     </div>
   );

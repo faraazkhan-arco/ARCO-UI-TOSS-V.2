@@ -3,7 +3,6 @@ import { ArrowLeft, ArrowRight, Check, Pencil, Plus, Trash2, X } from 'lucide-re
 import { Button } from '@components/ui/Button/Button';
 import Select from '@components/forms/Select/Select';
 import { AdminModal } from '@components/ui/AdminModal/AdminModal';
-import { Toggle } from '@components/ui/Toggle/Toggle';
 import { useAuth } from '@hooks/useAuth';
 import { useToast } from '@hooks/useToast';
 import { eodSchedulerService as svc, errorText } from '@services/eodSchedulerService';
@@ -19,9 +18,7 @@ const EMPTY = {
   method: 'password',
   pin: true,
   fingerprint: '',
-  enabled: true,
   secret: '',
-  limit: '',
 };
 
 const CHECK_LABELS = {
@@ -41,9 +38,7 @@ function formOf(t) {
     method: t.auth.method,
     pin: t.host_key.policy === 'strict-fingerprint',
     fingerprint: t.host_key.fingerprint || '',
-    enabled: t.enabled,
     secret: '',
-    limit: t.machine?.max_concurrent ?? '',
   };
 }
 
@@ -64,7 +59,9 @@ function bodyOf(f) {
     host: f.host.trim(),
     port: Number(f.port),
     username: f.username.trim(),
-    enabled: f.enabled,
+    // There is no Enabled switch in the form: a new server is always created enabled (the API would default it to disabled, and a
+    // disabled server can run nothing); an edit leaves "enabled" out so the server keeps its current state.
+    ...(f.id ? {} : { enabled: true }),
     auth: { method: f.method },
     // the password (or private key) travels as "secret" in this same request: the server encrypts it and never returns it;
     // empty on an edit means "keep the saved one"
@@ -72,7 +69,7 @@ function bodyOf(f) {
     host_key: f.pin
       ? { policy: 'strict-fingerprint', fingerprint: f.fingerprint.trim() }
       : { policy: 'unconfigured', fingerprint: '' },
-    max_concurrent: String(f.limit).trim() === '' ? null : Number(f.limit),
+    // No "max jobs at once" in the form: max_concurrent is not sent, so a new machine has no limit and an existing machine keeps its limit.
   };
 }
 
@@ -123,26 +120,24 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
   const unmappedNodeids = workflowNodeids.filter((n) => !n.mapped).map((n) => n.nodeid);
   const chosenNodeid = (map.nodeid === OTHER_NODEID ? map.custom : map.nodeid).trim();
 
+  // An empty name keeps Save disabled without a message; the other problems are explained under the form.
+  const nameMissing = Boolean(form) && !form.name.trim();
   const formProblem =
     form &&
-    (!form.name.trim()
-      ? 'Give the server a name.'
-      : !form.host.trim()
-        ? 'Enter the host name or IP address.'
-        : !form.username.trim()
-          ? 'Enter the SSH user name.'
-          : !(Number(form.port) >= 1 && Number(form.port) <= 65535)
-            ? 'The port must be 1 to 65535.'
-            : form.pin && !isFingerprint(form.fingerprint)
-              ? 'The fingerprint must look like SHA256:… (as printed by ssh-keygen -lf).'
-              : String(form.limit).trim() !== '' &&
-                  !(Number.isInteger(Number(form.limit)) && Number(form.limit) >= 1)
-                ? 'Max jobs at once must be empty (no limit) or a whole number of at least 1.'
-                : !form.id && form.method !== 'unconfigured' && !form.secret.trim()
-                  ? form.method === 'private_key'
-                    ? 'Paste the private key of this server.'
-                    : 'Enter the password of this server.'
-                  : '');
+    !nameMissing &&
+    (!form.host.trim()
+      ? 'Enter the host name or IP address.'
+      : !form.username.trim()
+        ? 'Enter the SSH user name.'
+        : !(Number(form.port) >= 1 && Number(form.port) <= 65535)
+          ? 'The port must be 1 to 65535.'
+          : form.pin && !isFingerprint(form.fingerprint)
+            ? 'The fingerprint must look like SHA256:… (as printed by ssh-keygen -lf).'
+            : !form.id && form.method !== 'unconfigured' && !form.secret.trim()
+              ? form.method === 'private_key'
+                ? 'Paste the private key of this server.'
+                : 'Enter the password of this server.'
+              : '');
 
   const ensureSshEnabled = async () => {
     try {
@@ -444,7 +439,7 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
             <Button variant="outline" onClick={() => setForm(null)} disabled={busy}>
               Cancel
             </Button>
-            <Button onClick={save} isLoading={busy} disabled={Boolean(formProblem)}>
+            <Button onClick={save} isLoading={busy} disabled={nameMissing || Boolean(formProblem)}>
               Save
             </Button>
           </>
@@ -523,11 +518,11 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
                     if (!form.id) setForm({ ...form, fingerprint: e.target.value });
                   }}
                 />
-                <small className="eodsch-muted">
-                  {form.id
-                    ? 'Host key fingerprint is locked and hidden for existing servers.'
-                    : 'Read it on the server: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256. Do not copy it from a first connection.'}
-                </small>
+                {form.id ? null : (
+                  <small className="eodsch-muted">
+                    Read it on the server: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256.
+                  </small>
+                )}
               </label>
             ) : null}
             {form.method === 'private_key' ? (
@@ -541,10 +536,6 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
                   value={form.secret}
                   onChange={(e) => setForm({ ...form, secret: e.target.value })}
                 />
-                <small className="eodsch-muted">
-                  Encrypted before it is stored and never shown again.{' '}
-                  {form.id ? 'Leave empty to keep the saved key.' : ''}
-                </small>
               </label>
             ) : null}
             {form.method === 'password' ? (
@@ -556,43 +547,8 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
                   value={form.secret}
                   onChange={(e) => setForm({ ...form, secret: e.target.value })}
                 />
-                <small className="eodsch-muted">
-                  Encrypted before it is stored and never shown again.{' '}
-                  {form.id ? 'Leave empty to keep the saved password.' : ''}
-                </small>
               </label>
             ) : null}
-            <label className="eodsch-field">
-              Max jobs at once on this machine
-              <input
-                type="number"
-                min="1"
-                step="1"
-                placeholder="no limit"
-                value={form.limit}
-                onChange={(e) => setForm({ ...form, limit: e.target.value })}
-              />
-              <small className="eodsch-muted">
-                Counts jobs from every environment and workflow that runs on this machine. Leave
-                empty for no limit. Jobs over the limit wait for a free slot.
-              </small>
-              {(() => {
-                const shared = sharedText(targets.find((t) => t.id === form.id)?.machine);
-                return shared ? (
-                  <small className="eodsch-bad">
-                    This machine is also used by {shared}; changing the limit applies to them too.
-                  </small>
-                ) : null;
-              })()}
-            </label>
-            <div className="eodsch-field-inline">
-              <span>Enabled</span>
-              <Toggle
-                checked={form.enabled}
-                onChange={(v) => setForm({ ...form, enabled: v })}
-                ariaLabel="Enabled"
-              />
-            </div>
             {formProblem ? <small className="eodsch-bad">{formProblem}</small> : null}
           </div>
         ) : null}
