@@ -520,8 +520,7 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
                 />
                 {form.id ? null : (
                   <small className="eodsch-muted">
-                    Read it on the server: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256. Do not copy it
-                    from a first connection.
+                    Read it on the server: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256.
                   </small>
                 )}
               </label>
