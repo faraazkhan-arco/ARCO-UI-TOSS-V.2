@@ -11,7 +11,6 @@ import {
   FolderTree,
   GitFork,
   Import,
-  Layers,
   Loader2,
   MoveDown,
   MoveRight,
@@ -211,19 +210,6 @@ export function WorkflowReviewModal({
             <span className="jsv-sep" />
             <Stat icon={Activity} tone="primary" label="Total jobs" value={stats.totalJobs} />
             <Stat icon={FolderTree} tone="info" label="Folders" value={stats.folders} />
-            <Stat
-              icon={Layers}
-              tone="primary"
-              label="Max depth"
-              value={`${stats.maxDepth} levels`}
-            />
-            <Stat icon={Workflow} tone="primary" label="Stages" value={stats.stages} />
-            <Stat
-              icon={GitFork}
-              tone="success"
-              label="Widest parallel"
-              value={stats.widestParallel}
-            />
             <Stat
               icon={GitFork}
               tone="success"
