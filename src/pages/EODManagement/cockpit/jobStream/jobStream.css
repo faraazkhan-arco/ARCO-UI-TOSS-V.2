@@ -296,6 +296,7 @@
 .jsv-server-count.is-pending { background: var(--c-warning-light); color: var(--c-warning); }
 .jsv-server-count.is-done { background: var(--c-success-light); color: var(--c-success); }
 .jsv-server-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); }
+.jsv-findings-section .jsv-server-section { background: var(--bg-secondary); border-radius: 8px; }
 .jsv-server-link { align-self: flex-start; padding: 0; border: 0; background: none; font-size: 12px; font-weight: 600; color: var(--c-primary); cursor: pointer; text-decoration: underline; }
 .jsv-finding-hint { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
 .jsv-findings-group { display: flex; flex-direction: column; gap: 10px; }

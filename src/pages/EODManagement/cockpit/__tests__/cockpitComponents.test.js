@@ -196,6 +196,8 @@ test('ImportReportModal renders the compatibility breakdown and findings, and di
   assert.ok(at(/jsv-finding-card is-unsupported/) < at(/SERVERS-CARD/));
   assert.doesNotMatch(blockedHtml, /jsv-warnings-section/);
   assert.doesNotMatch(blockedHtml, /jsv-finding-card is-partial/);
+  // the findings and the target servers are one card: nothing closes the Findings section before the servers card
+  assert.doesNotMatch(blockedHtml.slice(at(/Findings \(/), at(/SERVERS-CARD/)), /<\/section>/);
   assert.match(blockedHtml, /Import Report/);
   assert.match(blockedHtml, /RUN_AS_UNSUPPORTED/);
   assert.match(blockedHtml, /RUN_AS_JOB/);
@@ -231,6 +233,18 @@ test('ImportReportModal renders the compatibility breakdown and findings, and di
   assert.match(warningOnlyHtml, /Findings \(0\)/);
   assert.match(warningOnlyHtml, /No issues or unsupported constructs/);
   assert.doesNotMatch(warningOnlyHtml, /Warnings \(|jsv-warnings-section|jsv-finding-card is-partial/);
+  const readyWithServersHtml = renderToStaticMarkup(
+    React.createElement(ImportReportModal, {
+      ...props,
+      filename: 'ok.xml',
+      report: importReportFromView({ meta: { filename: 'ok.xml' }, folders: serverView.folders, errors: [], warnings: [] }),
+      extraSection: React.createElement('section', { className: 'jsv-server-section' }, 'SERVERS-CARD'),
+    }),
+  );
+  assert.doesNotMatch(
+    readyWithServersHtml.slice(readyWithServersHtml.search(/Findings \(/), readyWithServersHtml.search(/SERVERS-CARD/)),
+    /<\/section>/,
+  );
   assert.doesNotMatch(readyHtml, /Per-Folder Counts|Supported Jobs/); // the report shows what the server says, not job and folder counts
   assert.doesNotMatch(readyHtml, /<button[^>]*disabled=""[^>]*>.*Approve( and Import)?<\/button>/);
 

@@ -123,8 +123,11 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
         </div>
       </section>
 
-      {/* Findings with affected jobs (C4) */}
-      <section className="jsv-report-section" aria-label="Findings and affected jobs">
+      {/* Findings with affected jobs (C4); the target servers are part of the same card */}
+      <section
+        className="jsv-report-section jsv-findings-section"
+        aria-label="Findings and affected jobs"
+      >
         <h3 className="jsv-report-heading">
           <ShieldAlert size={15} aria-hidden="true" />
           <span>Findings ({findings.length})</span>
@@ -135,26 +138,26 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
             <span>No issues or unsupported constructs detected. Ready for approval.</span>
           </div>
         ) : null}
+        {findings.length > 0 ? (
+          <div className="jsv-findings-list">
+            {groups.map(([heading, list], gi) => (
+              <div className="jsv-findings-group" key={heading || 'all'}>
+                {heading ? (
+                  <h4 className="jsv-findings-group-title">
+                    {heading} ({list.length})
+                  </h4>
+                ) : null}
+                {/* the unsupported findings, then the target servers that fix most of them */}
+                {list.map(renderFinding)}
+                {gi === 0 ? children : null}
+              </div>
+            ))}
+          </div>
+        ) : (
+          /* with no findings there is no list to put them in */
+          children
+        )}
       </section>
-      {findings.length > 0 ? (
-        <div className="jsv-findings-list">
-          {groups.map(([heading, list], gi) => (
-            <div className="jsv-findings-group" key={heading || 'all'}>
-              {heading ? (
-                <h4 className="jsv-findings-group-title">
-                  {heading} ({list.length})
-                </h4>
-              ) : null}
-              {/* the unsupported findings, then the target servers that fix most of them */}
-              {list.map(renderFinding)}
-              {gi === 0 ? children : null}
-            </div>
-          ))}
-        </div>
-      ) : (
-        /* with no findings there is no list to put them in */
-        children
-      )}
     </div>
   );
 }
