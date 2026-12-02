@@ -263,15 +263,6 @@
 .jsv-report-table td.is-supported { color: #059669; font-weight: 600; }
 .jsv-report-table td.is-partial { color: #d97706; font-weight: 600; }
 .jsv-report-table td.is-unsupported { color: #dc2626; font-weight: 600; }
-.jsv-report-matrix { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.jsv-matrix-col { padding: 10px; border-radius: 8px; background: var(--bg-secondary); border: 1px solid var(--border-primary); }
-.jsv-matrix-col h4 { margin: 0 0 8px; display: flex; align-items: center; gap: 5px; font-size: 12px; }
-.jsv-matrix-col.is-supported h4 { color: #059669; }
-.jsv-matrix-col.is-partial h4 { color: #d97706; }
-.jsv-matrix-col.is-unsupported h4 { color: #dc2626; }
-.jsv-matrix-col ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
-.jsv-matrix-col li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.jsv-matrix-col li em { font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 99px; background: var(--surface-primary); border: 1px solid var(--border-primary); }
 .jsv-report-clean { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #ecfdf5; color: #047857; font-size: 12.5px; font-weight: 500; }
 .jsv-findings-list { display: flex; flex-direction: column; gap: 8px; }
 .jsv-finding-card { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-primary); background: var(--bg-secondary); display: flex; flex-direction: column; gap: 6px; }

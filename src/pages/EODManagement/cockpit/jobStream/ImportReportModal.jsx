@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AlertOctagon,
-  AlertTriangle,
   CheckCircle2,
   FileCheck2,
   Loader2,
@@ -14,7 +12,7 @@ import { Button } from '@components/ui/Button/Button';
 import './jobStream.css';
 
 /**
- * Shared Import Report body (KPI summary, Per-Folder Counts, Compatibility Breakdown, Findings).
+ * Shared Import Report body: the findings, with the target servers card when one is passed.
  * Used by both ImportReportModal and Step 2 of WorkflowReviewModal.
  */
 export function ImportReportBody({
@@ -79,64 +77,6 @@ export function ImportReportBody({
           <p>{errorMessage}</p>
         </div>
       ) : null}
-      {/* Supported / Partial / Unsupported capability lists */}
-      <section className="jsv-report-section" aria-label="Compatibility summary">
-        <h3 className="jsv-report-heading">Compatibility Breakdown</h3>
-        <div className="jsv-report-matrix">
-          <div className="jsv-matrix-col is-supported">
-            <h4>
-              <CheckCircle2 size={14} aria-hidden="true" /> Supported
-            </h4>
-            <ul>
-              {(report.supportMatrix?.supported || []).length > 0 ? (
-                report.supportMatrix.supported.map((item) => (
-                  <li key={item.label}>
-                    <span>{item.label}</span>
-                    <em>{item.count}</em>
-                  </li>
-                ))
-              ) : (
-                <li className="jsv-empty">None</li>
-              )}
-            </ul>
-          </div>
-          <div className="jsv-matrix-col is-partial">
-            <h4>
-              <AlertTriangle size={14} aria-hidden="true" /> Partial
-            </h4>
-            <ul>
-              {(report.supportMatrix?.partial || []).length > 0 ? (
-                report.supportMatrix.partial.map((item) => (
-                  <li key={item.code || item.label}>
-                    <span>{item.label}</span>
-                    <em>{item.count}</em>
-                  </li>
-                ))
-              ) : (
-                <li className="jsv-empty">None</li>
-              )}
-            </ul>
-          </div>
-          <div className="jsv-matrix-col is-unsupported">
-            <h4>
-              <AlertOctagon size={14} aria-hidden="true" /> Unsupported
-            </h4>
-            <ul>
-              {(report.supportMatrix?.unsupported || []).length > 0 ? (
-                report.supportMatrix.unsupported.map((item) => (
-                  <li key={item.code || item.label}>
-                    <span>{item.label}</span>
-                    <em>{item.count}</em>
-                  </li>
-                ))
-              ) : (
-                <li className="jsv-empty">None</li>
-              )}
-            </ul>
-          </div>
-        </div>
-      </section>
-
       {/* Findings with affected jobs (C4); the target servers are part of the same card */}
       <section
         className="jsv-report-section jsv-findings-section"
@@ -178,8 +118,7 @@ export function ImportReportBody({
 
 /**
  * Post-upload Import Report modal (S2-41 / C4).
- * Shows per-folder counts, supported/partial/unsupported capability lists,
- * and findings with affected jobs. Approve is disabled while unsupported findings exist.
+ * Shows the findings with their affected jobs. Approve is disabled while unsupported findings exist.
  */
 export function ImportReportModal({
   filename,

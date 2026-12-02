@@ -179,7 +179,7 @@ test('the import report is built from the server review: errors block, warnings 
   assert.equal(clean.counts.supported, 4);
 });
 
-test('ImportReportModal renders the compatibility breakdown and findings, and disables Approve when the server reports errors', { skip: skipXml }, async () => {
+test('ImportReportModal renders the findings without a compatibility breakdown, and disables Approve when the server reports errors', { skip: skipXml }, async () => {
   const { ImportReportModal } = await loadComponent('jobStream/ImportReportModal.jsx');
   const props = { canApprove: true, isApproved: false, disablePortal: true, onApprove: () => {}, onClose: () => {} };
 
@@ -199,6 +199,7 @@ test('ImportReportModal renders the compatibility breakdown and findings, and di
   // the findings and the target servers are one card: nothing closes the Findings section before the servers card
   assert.doesNotMatch(blockedHtml.slice(at(/Findings \(/), at(/SERVERS-CARD/)), /<\/section>/);
   assert.match(blockedHtml, /Import Report/);
+  assert.doesNotMatch(blockedHtml, /Compatibility Breakdown|jsv-report-matrix/);
   assert.match(blockedHtml, /RUN_AS_UNSUPPORTED/);
   assert.match(blockedHtml, /RUN_AS_JOB/);
   assert.match(blockedHtml, /<button[^>]*disabled=""[^>]*>.*Approve( and Import)?<\/button>/);
