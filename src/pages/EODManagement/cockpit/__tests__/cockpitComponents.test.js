@@ -246,6 +246,41 @@ test('ImportReportModal renders the compatibility breakdown and findings, and di
   assert.match(needsServerHtml, /<button[^>]*disabled=""[^>]*>.*Approve<\/button>/);
 });
 
+test('an unmapped NODEID finding offers a button to the Target Servers, right after its affected jobs', { skip: skipXml }, async () => {
+  const { ImportReportModal } = await loadComponent('jobStream/ImportReportModal.jsx');
+  const view = {
+    meta: { filename: 'eod.xml' },
+    folders: [{ folder: 'EOD', jobs: [{ name: 'PREP_DIRS' }, { name: 'RECONCILE' }] }],
+    errors: [
+      "EOD/PREP_DIRS: cannot be dispatched (UNMAPPED_NODEID): NODEID 'ARCO_LINUX_01' is not mapped to a target server",
+      "EOD/RECONCILE: cannot be dispatched (UNMAPPED_NODEID): NODEID 'ARCO_LINUX_01' is not mapped to a target server",
+    ],
+    warnings: [],
+  };
+  const report = importReportFromView(view);
+  const unmapped = report.findings.find((f) => f.code === 'UNMAPPED_NODEID');
+  assert.equal(unmapped.action, 'targets');
+  assert.equal(unmapped.fixIn, 'environment');
+  assert.deepEqual(unmapped.affectedJobs, ['PREP_DIRS', 'RECONCILE']);
+
+  const html = renderToStaticMarkup(
+    React.createElement(ImportReportModal, {
+      canApprove: true,
+      isApproved: false,
+      disablePortal: true,
+      onApprove: () => {},
+      onClose: () => {},
+      onFindingAction: () => {},
+      filename: 'eod.xml',
+      report,
+    }),
+  );
+  assert.match(html, /Go to Target Servers/);
+  assert.ok(html.search(/Affected jobs/) < html.search(/Go to Target Servers/));
+  assert.match(html, /Blocked by 1 environment issue\./);
+  assert.doesNotMatch(html, /0 XML issues/);
+});
+
 // ── 3. Permission gating on CockpitOverview & WorkflowOverview (S2-45) ──────
 
 test('CockpitOverview and WorkflowOverview gate Edit, Delete, Add Job, and Run buttons by permission', async () => {

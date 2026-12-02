@@ -30,16 +30,6 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
         <code>{finding.code}</code>
       </div>
       <p>{finding.description}</p>
-      {finding.hint ? (
-        <div className="jsv-finding-fix">
-          <span className="jsv-finding-hint">How to fix: {finding.hint}</span>
-          {finding.action && onFindingAction ? (
-            <Button variant="outline" size="sm" onClick={() => onFindingAction(finding.action)}>
-              {finding.actionLabel || 'Open'}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
       {finding.affectedJobs?.length > 0 && (
         <div className="jsv-affected-jobs">
           <span>Affected jobs ({finding.affectedJobs.length}):</span>
@@ -50,6 +40,16 @@ export function ImportReportBody({ report, children = null, onFindingAction = nu
           </div>
         </div>
       )}
+      {finding.hint ? (
+        <div className="jsv-finding-fix">
+          <span className="jsv-finding-hint">How to fix: {finding.hint}</span>
+          {finding.action && onFindingAction ? (
+            <Button variant="outline" size="sm" onClick={() => onFindingAction(finding.action)}>
+              {finding.actionLabel || 'Open'}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 
@@ -271,6 +271,8 @@ export function ImportReportModal({
                   const env = blockers.filter((f) => f.fixIn === 'environment').length;
                   const xml = blockers.length - env;
                   if (!env) return 'Resolve unsupported findings in the Control-M XML before approving.';
+                  if (!xml)
+                    return `Blocked by ${env} environment issue${env === 1 ? '' : 's'}. Fix ${env === 1 ? 'it' : 'them'} in the environment before approving.`;
                   return `Blocked by ${xml} XML issue${xml === 1 ? '' : 's'} and ${env} environment issue${env === 1 ? '' : 's'}.`;
                 })()}
               </span>
