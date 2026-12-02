@@ -107,7 +107,7 @@ export function SettingsSkeleton({ env }) {
 
 const QUEUE_HEADS = ['State', 'Environment', 'Job Name', 'Workflow', 'Server IP / Target', 'Run ID', 'Queue / Execution Reason'];
 
-const TARGET_HEADS = ['Name', 'Address', 'Auth', 'Host key', 'Secret', 'NODEIDs', 'Max jobs at once', 'Ready'];
+const TARGET_HEADS = ['Name', 'Address', 'Auth', 'Host key', 'Secret', 'NODEIDs', 'Ready'];
 
 const skeletonRows = (cols, rows) =>
   Array.from({ length: rows }).map((_, r) => (

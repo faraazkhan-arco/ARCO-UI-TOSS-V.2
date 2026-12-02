@@ -42,17 +42,6 @@ function formOf(t) {
   };
 }
 
-/** "4 jobs, 3 in use", or "no limit"; who else uses the machine goes in the tooltip. */
-function machineText(m) {
-  if (!m || m.max_concurrent == null)
-    return m?.in_use ? `no limit (${m.in_use} in use)` : 'no limit';
-  return `${m.in_use}/${m.max_concurrent} in use`;
-}
-
-function sharedText(m) {
-  return (m?.shared_with ?? []).map((s) => `${s.environment} (${s.name})`).join(', ');
-}
-
 function bodyOf(f) {
   return {
     name: f.name.trim(),
@@ -220,7 +209,6 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
               <th>Host key</th>
               <th>SSH</th>
               <th>NODEIDs</th>
-              <th>Max jobs at once</th>
               <th>Ready</th>
               <th />
             </tr>
@@ -243,21 +231,6 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
                   </td>
                   <td>{t.ssh_configured ? 'configured' : 'missing'}</td>
                   <td>{t.nodeids.join(', ') || '—'}</td>
-                  <td
-                    title={
-                      sharedText(t.machine)
-                        ? `Limit for the whole machine, shared with ${sharedText(t.machine)}`
-                        : 'Limit for the whole machine, across all environments'
-                    }
-                  >
-                    {machineText(t.machine)}
-                    {t.machine?.shared_with?.length ? (
-                      <div className="eodsch-muted">
-                        shared with{' '}
-                        {[...new Set(t.machine.shared_with.map((s) => s.environment))].join(', ')}
-                      </div>
-                    ) : null}
-                  </td>
                   <td
                     title={
                       r
@@ -303,7 +276,7 @@ export function TargetsPanel({ env, onReturnToSchedule, onReturnToCockpit, onSet
             })}
             {!targets.length ? (
               <tr>
-                <td colSpan={9} className="eodsch-muted">
+                <td colSpan={8} className="eodsch-muted">
                   No target server yet. Add one with its password, pin its host key and map its
                   NODEIDs.
                 </td>
