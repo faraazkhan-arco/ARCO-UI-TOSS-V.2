@@ -67,9 +67,12 @@ export function PageWrapper({ breadcrumbItems, children }) {
     );
   }
 
+  const hideBreadcrumb =
+    pathname === ROUTES.EOD_MANAGEMENT_2 || pathname.startsWith(`${ROUTES.EOD_MANAGEMENT_2}/`);
+
   return (
     <div className="page-wrapper">
-      <Breadcrumb items={items} rightElement={rightElement} />
+      {!hideBreadcrumb ? <Breadcrumb items={items} rightElement={rightElement} /> : null}
       <div className="page-content">{children}</div>
     </div>
   );

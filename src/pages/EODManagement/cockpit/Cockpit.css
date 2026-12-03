@@ -667,7 +667,7 @@
   border: 1px solid var(--border-primary, var(--cr-border));
   border-radius: 10px;
   box-shadow: var(--shadow-sm);
-  margin: 12px 16px 10px;
+  margin: 0 0 8px;
   flex-wrap: wrap;
 }
 .cr-ufc-left {
@@ -6661,9 +6661,6 @@
   min-height: 0;
 }
 .cr-cockpit .cr-unified-file-card {
-  position: sticky;
-  top: 51px;
-  z-index: 25;
   flex-shrink: 0;
 }
 .cr-cockpit .cr-scope-navigator,
@@ -6696,8 +6693,8 @@
 }
 .cr-cockpit .cr-flow-container {
   flex: 1;
-  min-height: 440px;
-  height: clamp(480px, calc(100vh - 340px), 860px);
+  min-height: 560px;
+  height: clamp(640px, calc(100vh - 175px), 1040px);
 }
 
 /* the jobs panel takes its natural height (never crushed to fit the viewport) up to a comfortable max height; beyond that
@@ -6714,7 +6711,7 @@
   flex: 0 0 auto;
   min-height: 0;
   height: auto;
-  max-height: 500px;
+  max-height: clamp(420px, calc(100vh - 310px), 760px);
   overflow: auto;
 }
 

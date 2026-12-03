@@ -20,6 +20,7 @@ import './jobStream.css';
 const nodeTypes = { jobNode: JobNode, folderNode: FolderNode };
 const edgeTypes = { stream: StreamEdge };
 
+const FIT_PADDING = { top: 0.08, left: 0.08, bottom: 0.08, right: 0.08 };
 const miniMapNodeColor = (n) => {
   if (n.type === 'folderNode') return '#94a3b8';
   return normalizeJobState(n.data?.job).miniMapColor;
@@ -35,6 +36,7 @@ function Canvas({
   onPlayJob,
   playBusyId,
   playBlockedReason,
+  stats = [],
   resetKey = 0,
   onFullscreen = null,
 }) {
@@ -97,7 +99,7 @@ function Canvas({
     let tries = 0;
     const attempt = () => {
       if (cancelled || pendingFitKeyRef.current !== structureKey) return;
-      Promise.resolve(fitView({ padding: 0.1, maxZoom: 1.05, duration: 200 })).then((ok) => {
+      Promise.resolve(fitView({ padding: FIT_PADDING, maxZoom: 1.05, duration: 200 })).then((ok) => {
         if (cancelled) return;
         if (ok !== false || tries >= 15) {
           pendingFitKeyRef.current = '';
@@ -121,7 +123,7 @@ function Canvas({
     if (firstReset.current === resetKey) return;
     firstReset.current = resetKey;
     setNodes(initialNodes);
-    const t = setTimeout(() => fitView({ padding: 0.1, maxZoom: 1.05, duration: 200 }), 60);
+    const t = setTimeout(() => fitView({ padding: FIT_PADDING, maxZoom: 1.05, duration: 200 }), 60);
     return () => clearTimeout(t);
   }, [resetKey, initialNodes, setNodes, fitView]);
 
@@ -202,9 +204,9 @@ function Canvas({
       deleteKeyCode={null}
       onlyRenderVisibleElements={false}
       fitView
-      fitViewOptions={{ padding: 0.1, maxZoom: 1.05 }}
+      fitViewOptions={{ padding: FIT_PADDING, maxZoom: 1.05 }}
       onInit={() => {
-        requestAnimationFrame(() => fitView({ padding: 0.1, maxZoom: 1.05 }));
+        requestAnimationFrame(() => fitView({ padding: FIT_PADDING, maxZoom: 1.05 }));
       }}
       minZoom={0.05}
       maxZoom={2.5}
@@ -230,13 +232,30 @@ function Canvas({
           </ControlButton>
         ) : null}
       </Controls>
-      <MiniMap
-        className="jsv-minimap"
-        pannable
-        zoomable
-        nodeColor={miniMapNodeColor}
-        maskColor="var(--bg-overlay)"
-      />
+      {stats && stats.length > 0 ? (
+        <div className="jsv-flow-stats-list" aria-label="Workflow summary">
+          {stats
+            .filter(([label, value]) => {
+              const hideIfZero =
+                label === 'Timed jobs' ||
+                label === 'External conditions' ||
+                label === 'Warnings' ||
+                label === 'Errors';
+              return !hideIfZero || Number(value) > 0;
+            })
+            .map(([label, value, tone]) => (
+            <div
+              key={label}
+              className="jsv-flow-stat-item"
+              data-tone={tone && value > 0 ? tone : undefined}
+              data-label={label.toLowerCase()}
+            >
+              <span className="jsv-flow-stat-label">{label}</span>
+              <strong className="jsv-flow-stat-val">{value ?? 0}</strong>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </ReactFlow>
   );
 }
