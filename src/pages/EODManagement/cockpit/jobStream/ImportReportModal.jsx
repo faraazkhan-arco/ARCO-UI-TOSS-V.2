@@ -61,7 +61,7 @@ export function ImportReportBody({
   const groups = hasEnvironment
     ? [
         ['Fix in the XML', findings.filter((f) => f.fixIn !== 'environment')],
-        ['Fix in the environment', findings.filter((f) => f.fixIn === 'environment')],
+        ['', findings.filter((f) => f.fixIn === 'environment')],
       ].filter(([, list]) => list.length > 0)
     : [['', findings]];
 

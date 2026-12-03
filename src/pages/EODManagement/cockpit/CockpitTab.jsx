@@ -34,7 +34,6 @@ import {
 } from '../scheduler/scheduleSpec';
 
 import { WorkflowReviewModal } from './jobStream/WorkflowReviewModal';
-import { ServerMappingSection } from './jobStream/ServerMappingSection';
 import { ImportReportModal } from './jobStream/ImportReportModal';
 import { parseControlMJobs } from './jobStream/controlmStream';
 import { importReportFromView } from './jobStream/backendImportReport';
@@ -195,14 +194,6 @@ export function CockpitTab({
   const setupTargets = setup.data?.targets ?? [];
   const setupNodeids = setup.data?.workflow_nodeids ?? [];
   const setupUnmapped = setupNodeids.filter((n) => !n.mapped).length;
-  const mapNodeid = async (nodeid, targetId) => {
-    try {
-      await svc.setMapping(env, nodeid, targetId);
-      await Promise.all([setup.reload(true), wf.reload(true)]);
-    } catch (err) {
-      toast.error(errorText(err));
-    }
-  };
 
   // When focusRunId changes from parent (e.g. run triggered from any other tab), select it and switch to overview ONCE per focusRunId
   useEffect(() => {
@@ -1924,20 +1915,6 @@ export function CockpitTab({
                     ? `${setupUnmapped} NODEID${setupUnmapped === 1 ? '' : 's'} not mapped to a target server yet.`
                     : ''
               : ''
-          }
-          extraSection={
-            isNewEnvSetup && setup.data ? (
-              <ServerMappingSection
-                mapping={{
-                  nodeids: setupNodeids,
-                  targets: setupTargets,
-                  mappings: setup.data.mappings ?? [],
-                  canMap: hasPermission('EOD_SCHEDULER_TARGETS'),
-                  onMap: mapNodeid,
-                  onManage: () => onNavigateSection?.('targets'),
-                }}
-              />
-            ) : null
           }
           onClose={() => setImportReportState(null)}
         />
