@@ -9,7 +9,6 @@ import { CockpitTimeline } from './CockpitTimeline';
 import { CockpitHistory } from './CockpitHistory';
 import { JobDetailDrawer } from './JobDetailDrawer';
 import { ScopeNavigator } from './ScopeNavigator';
-import { SetupProgress } from './SetupProgress';
 import { OverviewSkeleton } from './OverviewSkeleton';
 import { WorkflowOverview } from './WorkflowOverview';
 import { WorkflowHistoryTable } from './WorkflowHistoryTable';
@@ -44,8 +43,8 @@ import './Cockpit.css';
 const formatWhen = (value) => (value ? new Date(value).toLocaleString() : '—');
 
 const SUB_TABS = [
-  { id: 'overview', label: 'Overview' },
   { id: 'flow', label: 'Flow' },
+  { id: 'overview', label: 'Overview' },
   { id: 'timeline', label: 'Timeline' },
   { id: 'history', label: 'History' },
 ];
@@ -100,7 +99,7 @@ export function CockpitTab({
   const lastActiveRunIdRef = useRef(null);
   const lastFocusedRunIdRef = useRef(null);
 
-  const [activeView, setActiveView] = useState('overview');
+  const [activeView, setActiveView] = useState('flow');
   const [selectedJobName, setSelectedJobName] = useState(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isRunPaused, setIsRunPaused] = useState(false);
@@ -201,7 +200,7 @@ export function CockpitTab({
     if (fid && String(lastFocusedRunIdRef.current) !== fid) {
       lastFocusedRunIdRef.current = fid;
       setSelectedRunId(fid);
-      setActiveView('overview');
+      setActiveView('flow');
     }
   }, [focusRunId]);
 
@@ -228,7 +227,6 @@ export function CockpitTab({
     }
     for (const dj of def.data?.jobs || []) {
       if (dj.folder) set.add(dj.folder.toUpperCase());
-      if (dj.group) set.add(dj.group.toUpperCase());
     }
     return set;
   }, [view?.folders, def.data?.jobs]);
@@ -354,7 +352,7 @@ export function CockpitTab({
       if (activeId && String(lastActiveRunIdRef.current) !== activeId) {
         lastActiveRunIdRef.current = activeId;
         setSelectedRunId(activeId);
-        setActiveView('overview');
+        setActiveView('flow');
       }
     }
   }, [activeRunningRun]);
@@ -1021,7 +1019,7 @@ export function CockpitTab({
           setSelectedRunId(newRunId);
         }
         await runDetail.reload(true);
-        setActiveView('overview');
+        setActiveView('flow');
         if (newRunId) {
           window.dispatchEvent(
             new CustomEvent('eod-run-triggered', {
@@ -1414,21 +1412,6 @@ export function CockpitTab({
         </div>
       </div>
 
-      {isNewEnvSetup ? (
-        <SetupProgress
-          uploaded={Boolean(view?.loaded)}
-          serversReady={setupTargets.length > 0 && setupUnmapped === 0}
-          approved={Boolean(view?.approved)}
-          unmapped={setupUnmapped}
-          hasTargets={setupTargets.length > 0}
-          canUpload={canUpload}
-          uploading={busy}
-          onUpload={() => fileInputRef.current?.click()}
-          onReview={openCurrentImportReport}
-          onConnect={() => onNavigateSection?.('targets')}
-        />
-      ) : null}
-
       {/* ── 3-Tier Scope Navigator, Subtabs & Main Pane (hidden when environment has no workflow files) ── */}
       {wf.loading || view?.loaded || files.length > 0 ? (
         <>
@@ -1749,7 +1732,7 @@ export function CockpitTab({
                   folderName={scope.folder}
                   onSelectRun={(id) => {
                     handleSelectRun(id);
-                    setActiveView('overview');
+                    setActiveView('flow');
                   }}
                 />
               ) : (
@@ -1761,7 +1744,7 @@ export function CockpitTab({
                   env={env}
                   onSelectRun={(id) => {
                     handleSelectRun(id);
-                    setActiveView('overview');
+                    setActiveView('flow');
                   }}
                 />
               ))}

@@ -20,7 +20,6 @@ import { JobStateIcon } from './JobStateBadge';
 import { countStates, jobState, stateInfo } from './jobStates';
 import {
   graphFromJobs,
-  groupMessages,
   mergeFolderGraphs,
 } from '../scheduler/schedulerModel';
 import './CockpitFlowGraph.css';
@@ -36,34 +35,6 @@ const STAT_ICONS = {
   Errors: { Icon: AlertCircle, kind: 'bad' },
 };
 const STAT_ICON_FALLBACK = { Icon: Layers, kind: 'jobs' };
-
-function Problems({ title, tone, messages, open }) {
-  const groups = useMemo(() => groupMessages(messages), [messages]);
-  if (!groups.length) return null;
-  return (
-    <details className={`eodw-problems eodw-problems-${tone}`} open={open}>
-      <summary>
-        <span className="eodw-problems-title">{title}</span>
-        <span className="eodw-problems-count">{messages.length}</span>
-      </summary>
-      <ul>
-        {groups.map((g) => (
-          <li key={g.text}>
-            {g.count > 1 ? <strong>{g.count} jobs: </strong> : null}
-            {g.text}
-            {g.where.length ? (
-              <span className="eodw-muted">
-                {' '}
-                — {g.where.join(', ')}
-                {g.count > g.where.length ? ', …' : ''}
-              </span>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
 
 /** Run and definition job names can differ in case, spacing or a folder prefix; match on the bare, upper-cased name. */
 const jobKey = (name) =>
@@ -377,44 +348,14 @@ export function CockpitFlow({
       if (onOpenDrawer) onOpenDrawer(name);
     },
     dimmed,
-    followId: followActive ? focalJob?.name : null,
     onPlayJob,
     playBusyId,
     playBlockedReason,
+    stats,
   };
 
   return (
     <div className="cr-flow-container">
-      {/* Summary cards and problems */}
-      {stats && stats.length > 0 && (
-        <div className="cr-flow-stats-header">
-          <div className="eodw-stats">
-            {stats.map(([label, value, tone]) => {
-              const { Icon, kind } = STAT_ICONS[label] || STAT_ICON_FALLBACK;
-              return (
-                <div
-                  key={label}
-                  className="eodw-stat"
-                  data-kind={kind}
-                  data-tone={tone && value > 0 ? tone : undefined}
-                >
-                  <span className="eodw-stat-icon">
-                    <Icon size={18} aria-hidden="true" />
-                  </span>
-                  <span className="eodw-stat-text">
-                    <span className="eodw-stat-value">{value ?? 0}</span>
-                    <span className="eodw-stat-label">{label}</span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          {errors && errors.length > 0 && (
-            <Problems title="Problems to fix" tone="bad" messages={errors} open />
-          )}
-        </div>
-      )}
-
       {/* Workflow filter, search, status chips, follow */}
       <div className="cr-flow-toolbar">
         <div className="cr-flow-search-box eodsch-search-control">
@@ -454,14 +395,6 @@ export function CockpitFlow({
 
         <div className="cr-flow-chips">
           {CHIP_STATES.map(chip)}
-          <button
-            type="button"
-            className={`cr-fchip ${followActive ? 'is-active' : ''}`}
-            onClick={() => setFollowActive((v) => !v)}
-            title="Keep the view on the job that is running"
-          >
-            <CockpitIcon name="i-target" className="xs" /> Follow
-          </button>
           <button
             type="button"
             className="cr-flow-btn"
