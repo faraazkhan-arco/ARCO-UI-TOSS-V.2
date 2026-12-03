@@ -275,12 +275,6 @@ export function StreamFlow({ animated = true, ...props }) {
           <i className="jsv-key jsv-key-neutral" /> Runs after (sequential / parallel)
         </span>
         <span>
-          <i className="jsv-key jsv-key-success" /> On OK
-        </span>
-        <span>
-          <i className="jsv-key jsv-key-danger" /> On NOTOK
-        </span>
-        <span>
           <i className="jsv-key jsv-key-dotted" /> Folder contains
         </span>
       </div>
